@@ -200,6 +200,52 @@ class TestCompassSources(unittest.TestCase):
             )
 
 
+class TestCompassSandboxCompatibility(unittest.TestCase):
+    """Static guards for the sandboxed worker in Compass 0.29 and later.
+
+    Live validation needs a desktop with Compass installed and stays manual
+    (issue 255). These checks catch the regressions the live run would find:
+    code that only works with the sandbox switched off.
+    """
+
+    ALLOWED_PACKAGES = {"@vicinae/api", "react"}
+    FS_MUTATORS = re.compile(r"\b(writeFile|appendFile|mkdir|rm|rmdir|unlink|rename|copyFile)\s*\(")
+
+    def test_sources_do_not_depend_on_disabling_the_sandbox(self):
+        for ext in compass_extension_dirs():
+            for path in source_files(ext):
+                with self.subTest(extension=ext.name, file=path.name):
+                    self.assertNotIn(
+                        "COMPASS_EXTENSION_SANDBOX",
+                        path.read_text(encoding="utf-8"),
+                    )
+
+    def test_imports_are_relative_node_builtins_or_known_packages(self):
+        pattern = re.compile(r"""\bfrom\s+["']([^"']+)["']""")
+        for ext in compass_extension_dirs():
+            for path in source_files(ext):
+                text = path.read_text(encoding="utf-8")
+                for spec in pattern.findall(text):
+                    with self.subTest(extension=ext.name, file=path.name, spec=spec):
+                        self.assertTrue(
+                            spec.startswith((".", "node:")) or spec in self.ALLOWED_PACKAGES,
+                            f"{path} imports {spec}, which the bundle may not resolve",
+                        )
+
+    def test_filesystem_writes_stay_under_the_support_path(self):
+        for ext in compass_extension_dirs():
+            for path in source_files(ext):
+                text = path.read_text(encoding="utf-8")
+                if self.FS_MUTATORS.search(text):
+                    with self.subTest(extension=ext.name, file=path.name):
+                        self.assertIn(
+                            "environment.supportPath",
+                            text,
+                            f"{path} writes files but never uses environment.supportPath; "
+                            "only the support and assets directories are writable in the sandbox",
+                        )
+
+
 class TestCompassDocs(unittest.TestCase):
     def test_readme_names_every_compass_extension(self):
         text = README.read_text(encoding="utf-8")
