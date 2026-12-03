@@ -43,18 +43,20 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          successful=$(gh run list \
+          # --status takes a run status (queued/completed/...), not a conclusion;
+          # filtering on "success" there matches nothing. Read the latest run's
+          # conclusion instead.
+          conclusion=$(gh run list \
             --repo "$GITHUB_REPOSITORY" \
             --workflow ci.yml \
             --commit "$GITHUB_SHA" \
             --branch main \
             --event push \
-            --status success \
             --limit 1 \
-            --json databaseId \
-            --jq 'length')
-          if [[ "$successful" -eq 0 ]]; then
-            echo "::error::tagged commit $GITHUB_SHA has no successful ci run"
+            --json conclusion \
+            --jq '.[0].conclusion // empty')
+          if [[ "$conclusion" != success ]]; then
+            echo "::error::tagged commit $GITHUB_SHA has no successful ci run (${conclusion:-none})"
             exit 1
           fi
 
