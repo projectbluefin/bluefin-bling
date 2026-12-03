@@ -58,11 +58,12 @@ bluefin-bling/
 ├── docs/
 │   ├── SKILL.md               # Task → skill router
 │   └── skills/                # Authoritative operational knowledge
-├── scripts/                  # CI and compatibility matrix orchestration
+├── scripts/                  # CI, compatibility matrix, and release packaging
 ├── tests/                     # Discovery-based validation suite (stdlib unittest)
 ├── .github/
 │   └── workflows/
 │       ├── ci.yml                          # Runs the validation suite on every PR and on main
+│       ├── release.yml                     # Publishes extension archives for YY.MM.N tags
 │       └── gnomeos-boot-feasibility.yml     # Manual feasibility probe for GNOME OS channels
 ├── AGENTS.md
 ├── README.md
@@ -183,6 +184,23 @@ done
 ```
 
 ---
+
+## Releasing Extensions
+
+Releases use the factory calendar tag `YY.MM.N`; the first release was
+`26.12.0`. Push the tag only on a `main` commit whose `ci` run is green:
+
+```bash
+tag="$(./scripts/next-version.sh)"
+git tag -a "$tag" -m "$tag"
+git push origin "$tag"
+```
+
+`.github/workflows/release.yml` re-checks that green run, packages every folder
+under `extensions/` as `<extension>.zip`, writes `SHA256SUMS`, and publishes the
+GitHub release. Downstream images pin the tag and verify the digest. Never
+retag or replace an asset on a published release — cut the next `YY.MM.N` tag.
+See [`docs/skills/release-and-publishing.md`](docs/skills/release-and-publishing.md).
 
 ## PR and Commit Conventions
 

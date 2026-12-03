@@ -28,6 +28,8 @@ Agent entry point for `projectbluefin/bluefin-bling`. Load only the skill(s) tha
 | Validate an extension or add a test | [`skills/extension-validation.md`](skills/extension-validation.md) |
 | Debug asynchronous I/O, `Gio.Subprocess`, `Gio.FileMonitor`, or cancellables | [`skills/gnome-shell-extension-dev.md`](skills/gnome-shell-extension-dev.md) |
 | Ensure zero resource leaks upon `disable()` | [`skills/gnome-shell-extension-dev.md`](skills/gnome-shell-extension-dev.md) |
+| **Release and publish** | |
+| Cut a calendar-versioned release, or pin a published extension from an image | [`skills/release-and-publishing.md`](skills/release-and-publishing.md) |
 | **Review and merge** | |
 | Review, approve, or merge a PR; work out why a green PR will not merge | [`skills/pr-review-and-merge.md`](skills/pr-review-and-merge.md) |
 | Count approvals correctly, or debug a stuck merge queue | [`skills/pr-review-and-merge.md`](skills/pr-review-and-merge.md) |

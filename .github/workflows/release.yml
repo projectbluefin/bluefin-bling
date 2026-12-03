@@ -1,0 +1,77 @@
+name: Release
+
+# Publishing is tag-triggered so a release is a deliberate act on a commit that
+# already passed ci, not a side effect of merging. Tags use the factory calendar
+# scheme, YY.MM.N (for example 26.12.0).
+on:
+  push:
+    tags:
+      - "[0-9]*"
+
+permissions: {}
+
+concurrency:
+  group: release-${{ github.ref_name }}
+  cancel-in-progress: false
+
+jobs:
+  release:
+    name: Publish extension release
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Verify calendar tag
+        run: |
+          set -euo pipefail
+          if [[ ! "$GITHUB_REF_NAME" =~ ^[0-9]{2}\.[0-9]{2}\.[0-9]+$ ]]; then
+            echo "::error::tag $GITHUB_REF_NAME is not YY.MM.N"
+            exit 1
+          fi
+
+      # A tag is never proof of a green build. Require the exact commit's ci run
+      # to have succeeded before any release-capable step runs.
+      - name: Require a green ci run for the tagged commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          successful=$(gh run list \
+            --repo "$GITHUB_REPOSITORY" \
+            --workflow ci.yml \
+            --commit "$GITHUB_SHA" \
+            --branch main \
+            --event push \
+            --status success \
+            --limit 1 \
+            --json databaseId \
+            --jq 'length')
+          if [[ "$successful" -eq 0 ]]; then
+            echo "::error::tagged commit $GITHUB_SHA has no successful ci run"
+            exit 1
+          fi
+
+      # Discovery lives in the script: every folder under extensions/ is
+      # packaged, and the archive contents are the tracked files at this tag.
+      - name: Build extension archives
+        run: python3 scripts/pack_extensions.py --output dist
+
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh release create "$GITHUB_REF_NAME" \
+            --repo "$GITHUB_REPOSITORY" \
+            --verify-tag \
+            --title "$GITHUB_REF_NAME" \
+            --generate-notes \
+            --latest \
+            dist/*.zip dist/SHA256SUMS

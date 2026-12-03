@@ -13,6 +13,7 @@ bluefin-bling/
 ├── .github/
 │   └── workflows/
 │       ├── ci.yml                          # Runs the validation suite on every PR and on main
+│       ├── release.yml                     # Publishes extension archives for YY.MM.N tags
 │       └── gnomeos-boot-feasibility.yml     # Manual feasibility probe for GNOME OS channels
 ├── extensions/
 │   ├── light-style/           # Follows the desktop color-scheme into GNOME Shell's light theme
@@ -36,7 +37,7 @@ bluefin-bling/
 ├── docs/
 │   ├── SKILL.md               # Task → skill router
 │   └── skills/                # Authoritative operational knowledge
-├── scripts/                  # CI and compatibility matrix orchestration
+├── scripts/                  # CI, compatibility matrix, and release packaging
 ├── tests/                     # Discovery-based validation suite (stdlib unittest)
 ├── AGENTS.md
 ├── README.md
@@ -152,6 +153,36 @@ repainting the Shell from the extension:
 
 ---
 
+## Releases
+
+Releases are calendar-tagged `YY.MM.N` (the first release was `26.12.0`) and
+carry one archive per extension plus `SHA256SUMS`:
+
+| Asset | Contents |
+|---|---|
+| `<extension>.zip` | That extension's tracked files at the tag, at the archive root |
+| `SHA256SUMS` | One `sha256  <extension>.zip` line per archive |
+
+Pushing a calendar tag runs `.github/workflows/release.yml`, which requires a green
+`ci` run for the tagged commit, packages every folder under `extensions/` with
+`scripts/pack_extensions.py`, and publishes the release. Published tags and
+assets are never moved; cut a new `YY.MM.N` tag instead.
+
+Pin the tag and verify the archive digest:
+
+```bash
+release=26.12.0
+base="https://github.com/projectbluefin/bluefin-bling/releases/download/${release}"
+curl -fsSLO "$base/syncthing-toggle.zip"
+curl -fsSLO "$base/SHA256SUMS"
+sha256sum --check SHA256SUMS
+```
+
+See [`release-and-publishing.md`](docs/skills/release-and-publishing.md) for the
+release procedure, Renovate pinning, and verification commands.
+
+---
+
 ## Installation & Development
 
 ### Local Installation
@@ -250,6 +281,7 @@ This repository follows standard Project Bluefin practices:
   - [`gnome-shell-extension-dev.md`](docs/skills/gnome-shell-extension-dev.md)
   - [`pr-review-and-merge.md`](docs/skills/pr-review-and-merge.md)
   - [`quick-settings-integration.md`](docs/skills/quick-settings-integration.md)
+  - [`release-and-publishing.md`](docs/skills/release-and-publishing.md)
   - [`skill-improvement.md`](docs/skills/skill-improvement.md)
   - [`syncthing-container-integration.md`](docs/skills/syncthing-container-integration.md)
 
