@@ -101,6 +101,7 @@ export default function Packages(props: LaunchProps) {
 		<List
 			isLoading={isLoading}
 			searchBarPlaceholder="Search formulae and casks…"
+			searchText={query}
 			onSearchTextChange={setQuery}
 		>
 			{query.trim().length === 0 ? (
