@@ -95,6 +95,60 @@ class TestCompassLogic(unittest.TestCase):
             "ollama": "llama3.2",
         })
 
+    def test_search_finds_formulae_and_casks_and_honours_the_toggles(self):
+        result = run_scenario("brew-search-mixed")
+        kinds = [(r["name"], r["kind"]) for r in result["both"]]
+        self.assertEqual(kinds, [("ripgrep", "formula"), ("grep-gui", "cask")])
+        self.assertEqual([r["kind"] for r in result["formulaeOnly"]], ["formula"])
+        self.assertEqual([r["kind"] for r in result["casksOnly"]], ["cask"])
+        self.assertEqual(result["empty"], [])
+        self.assertEqual(result["capped"], 60)
+
+    def test_install_and_page_links_distinguish_casks_from_formulae(self):
+        result = run_scenario("brew-search-mixed")
+        self.assertEqual(result["formulaInstall"], ["install", "ripgrep"])
+        self.assertEqual(result["caskInstall"], ["install", "--cask", "firefox"])
+        self.assertEqual(
+            result["formulaUrl"], "https://formulae.brew.sh/formula/ripgrep"
+        )
+        self.assertEqual(result["caskUrl"], "https://formulae.brew.sh/cask/firefox")
+
+    def test_running_container_opens_a_shell_with_a_single_exec(self):
+        result = run_scenario("container-open-terminal")
+        self.assertEqual(result["podman"], "'podman' exec -it 'abc123' '/bin/bash'")
+        # A blank shell preference falls back to /bin/sh.
+        self.assertEqual(result["docker"], "'docker' exec -it 'abc123' '/bin/sh'")
+        self.assertEqual(result["distrobox"], "distrobox enter 'fedora-box'")
+        self.assertNotIn("&&", result["podman"])
+
+    def test_container_ids_cannot_break_out_of_the_shell_quoting(self):
+        result = run_scenario("container-open-terminal")
+        self.assertIn("'a'\\''b'", result["quoted"])
+
+    def test_terminal_templates_resolve_and_expand(self):
+        result = run_scenario("container-open-terminal")
+        self.assertEqual(result["defaultTemplate"], "ghostty -e {command}")
+        self.assertEqual(result["customTemplate"], "kitty {command}")
+        self.assertEqual(
+            result["appended"], "xterm -e podman exec -it abc123 /bin/sh"
+        )
+
+    def test_ollama_command_posts_to_the_local_chat_endpoint_without_a_key(self):
+        result = run_scenario("ollama-chat")
+        self.assertEqual(result["answer"], "hello")
+        self.assertEqual(result["url"], "http://box:11434/api/chat")
+        self.assertEqual(result["defaultUrl"], "http://localhost:11434/api/chat")
+        self.assertNotIn("Authorization", result["headers"])
+        self.assertEqual(result["body"]["model"], "llama3.2")
+        self.assertFalse(result["body"]["stream"])
+        self.assertEqual(
+            [m["role"] for m in result["body"]["messages"]], ["system", "user"]
+        )
+
+    def test_ollama_errors_surface_the_server_message(self):
+        result = run_scenario("ollama-chat")
+        self.assertEqual(result["failure"], "model 'nope' not found")
+
 
 if __name__ == "__main__":
     unittest.main()

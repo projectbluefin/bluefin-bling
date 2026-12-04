@@ -248,6 +248,21 @@ class TestCompassSandboxCompatibility(unittest.TestCase):
                         )
 
 
+class TestBrewSearchLaunch(unittest.TestCase):
+    def test_launch_text_seeds_the_search(self):
+        # `compass cmd launch -q <text>` arrives as fallbackText. How the text
+        # is shown in the search box is a separate concern; the query must be
+        # seeded from it and drive the search.
+        source = (COMPASS_ROOT / "brew-search" / "src" / "packages.tsx").read_text(
+            encoding="utf-8"
+        )
+        self.assertRegex(
+            source,
+            r"useState\(\s*props\.fallbackText\s*\|\|\s*[\"']{2}\s*\)",
+        )
+        self.assertIn("searchIndex(index, term", source)
+
+
 class TestCompassDocs(unittest.TestCase):
     def test_readme_names_every_compass_extension(self):
         text = README.read_text(encoding="utf-8")
