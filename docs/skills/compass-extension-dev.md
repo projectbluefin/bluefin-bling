@@ -179,6 +179,12 @@ python3 -m unittest discover -s tests -t tests -v -p 'test_compass_extensions.py
 `tests/test_compass_extensions.py` checks manifests, entrypoints (view commands
 must be `.tsx`), icons, preference wiring (including dead preferences),
 ESM/no-`eval` sources, and that no extension calls the unimplemented `AI` APIs.
+Its sandbox-compatibility checks also fail when a source mentions
+`COMPASS_EXTENSION_SANDBOX`, imports anything other than a relative path, a
+`node:` builtin, `@vicinae/api` or `react` (add a new npm dependency to
+`ALLOWED_PACKAGES` in the test deliberately), or writes files
+(`writeFile`/`mkdir`/`rm`/… including `*Sync` and `createWriteStream`) in a
+file that never uses `environment.supportPath`.
 It fails when zero extensions are discovered so the gate cannot pass vacuously.
 
 `tests/test_compass_logic.py` runs `tests/compass_logic.mjs` to exercise

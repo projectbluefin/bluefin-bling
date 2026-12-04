@@ -48,7 +48,11 @@ visible with `journalctl --user -u compass -f` when running as a user service.
 - Prefer Linux mechanisms (XDG paths, `xdg-open`, D-Bus) over macOS-only shims.
 - The worker sandbox can read the system and execute system programs, but only
   its own support/assets directories are writable. Keep state in `LocalStorage`
-  or `environment.supportPath`.
+  or `environment.supportPath`. CI fails a source file that writes files without
+  using `environment.supportPath`, or that mentions `COMPASS_EXTENSION_SANDBOX`.
+- Imports must be relative, `node:` builtins, `@vicinae/api` or `react`. Any other
+  npm dependency fails CI until it is added to `ALLOWED_PACKAGES` in
+  `tests/test_compass_extensions.py`.
 - Compass does **not** implement `AI.ask()`/`AI.getModels()` yet. Use `fetch` to
   the provider's HTTP API instead.
 - Do not hand-maintain a list of extensions anywhere. `tests/test_compass_extensions.py`

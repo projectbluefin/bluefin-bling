@@ -209,7 +209,9 @@ class TestCompassSandboxCompatibility(unittest.TestCase):
     """
 
     ALLOWED_PACKAGES = {"@vicinae/api", "react"}
-    FS_MUTATORS = re.compile(r"\b(writeFile|appendFile|mkdir|rm|rmdir|unlink|rename|copyFile)\s*\(")
+    FS_MUTATORS = re.compile(
+        r"\b(?:(?:writeFile|appendFile|mkdir|rm|rmdir|unlink|rename|copyFile)(?:Sync)?|createWriteStream)\s*\("
+    )
 
     def test_sources_do_not_depend_on_disabling_the_sandbox(self):
         for ext in compass_extension_dirs():
