@@ -212,11 +212,16 @@ any file a new extension added was silently never checked.
   including aliases; appending options preserves the interpreter/script prefix.
   Node harnesses must be launched through Node (`harness_is_exercised()`) — an
   unused harness proves nothing
+- every `.ts`/`.tsx` under `compass-extensions/*/src/` (`compass_sources()`)
+  is held to the same rule. A `tests/compass_*.mjs` harness launched through
+  Node covers a source by importing it with a relative specifier such as
+  `"../compass-extensions/brew-search/src/brew.ts"`
 - `tests/gnome_module_loader_harness.mjs` is the one exempt harness: it exercises
   the shared import-rewrite shim directly against synthetic sources, not a
   shipped `extensions/` path, so it can never "cover" one
 - deliberate gaps belong in `UNCOVERED_SOURCES`, a shrinking ratchet keyed to a
-  repo-relative path. It is empty today. `TestRatchetIsAccurate` fails an entry
+  repo-relative path. Today it lists the Compass modules that import
+  `@vicinae/api`, which only resolves inside the Compass engine. `TestRatchetIsAccurate` fails an entry
   that is stale in either direction — already covered, or no longer a real file —
   so remove the entry in the same PR that adds an executed harness or direct GJS
   behavior test rather than leaving it behind

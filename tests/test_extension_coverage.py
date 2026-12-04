@@ -21,7 +21,10 @@ pair, it does not run them.
 This module closes that gap the same way every other gate here closes one: by
 discovering both sides. Every JS source under ``extensions/`` must be resolved
 by a ``tests/*_harness.mjs`` that a Python test launches through Node, or be
-directly launched through GJS by a Python behavior test. Interpreter and script
+directly launched through GJS by a Python behavior test. Every TypeScript
+source under ``compass-extensions/*/src/`` is held to the same rule: a
+``tests/compass_*.mjs`` harness that a Python test launches through Node covers
+it by importing it. Interpreter and script
 must be connected in the same subprocess argv, not merely mentioned.
 
 A deliberate exception belongs in ``UNCOVERED_SOURCES`` below — a shrinking
@@ -37,6 +40,8 @@ from pathlib import Path
 
 from extension_manifest import (
     REPO_ROOT,
+    compass_harness_files,
+    compass_sources,
     extension_dirs,
     harness_covers_source,
     harness_files,
@@ -53,20 +58,35 @@ from extension_manifest import (
 # not be required to.
 INFRASTRUCTURE_HARNESSES = frozenset({"gnome_module_loader_harness.mjs"})
 
-# Deliberate, reviewable exceptions to the coverage gate below. Empty today —
-# every shipped source is exercised. An entry here must name the source
-# relative to the repo root and explain why it is not yet covered; when
-# coverage lands, remove the entry in the same PR (TestRatchetIsAccurate fails
-# otherwise, so a stale entry cannot survive a review that only reads the
-# diff).
-UNCOVERED_SOURCES: frozenset[str] = frozenset()
+# Deliberate, reviewable exceptions to the coverage gate below. An entry here
+# must name the source relative to the repo root and explain why it is not yet
+# covered; when coverage lands, remove the entry in the same PR
+# (TestRatchetIsAccurate fails otherwise, so a stale entry cannot survive a
+# review that only reads the diff).
+UNCOVERED_SOURCES: frozenset[str] = frozenset({
+    # Compass modules that import @vicinae/api, directly or through host.ts.
+    # That package only resolves inside the Compass engine, so a Node harness
+    # cannot load them until it stubs the module.
+    "compass-extensions/ai-command/src/ask.tsx",
+    "compass-extensions/brew-search/src/index.ts",
+    "compass-extensions/brew-search/src/packages.tsx",
+    "compass-extensions/container-terminal/src/containers.tsx",
+    "compass-extensions/container-terminal/src/host-discovery.ts",
+    "compass-extensions/container-terminal/src/host.ts",
+    "compass-extensions/container-terminal/src/terminal.ts",
+})
 
 
 def _all_sources() -> list[Path]:
     sources: list[Path] = []
     for ext_dir in extension_dirs():
         sources.extend(js_sources(ext_dir))
+    sources.extend(compass_sources())
     return sources
+
+
+def _behavior_harnesses() -> list[Path]:
+    return [*harness_files(), *compass_harness_files()]
 
 
 def _repo_relative(source: Path) -> str:
@@ -86,7 +106,7 @@ class TestEveryExtensionSourceIsExecuted(unittest.TestCase):
         )
 
     def test_every_source_has_an_execution_path(self):
-        harnesses = [h for h in harness_files() if h.name not in INFRASTRUCTURE_HARNESSES]
+        harnesses = [h for h in _behavior_harnesses() if h.name not in INFRASTRUCTURE_HARNESSES]
         harness_texts = {h: h.read_text(encoding="utf-8") for h in harnesses}
         test_texts = {str(p): p.read_text(encoding="utf-8") for p in test_modules()}
         for source in _all_sources():
@@ -113,7 +133,7 @@ class TestEveryExtensionSourceIsExecuted(unittest.TestCase):
         source still executes zero times when the suite runs.
         """
         test_texts = {str(p): p.read_text(encoding="utf-8") for p in test_modules()}
-        for harness in harness_files():
+        for harness in _behavior_harnesses():
             if harness.name in INFRASTRUCTURE_HARNESSES:
                 continue
             with self.subTest(harness=harness.name):
@@ -141,11 +161,12 @@ class TestRatchetIsAccurate(unittest.TestCase):
                     entry,
                     existing,
                     f"UNCOVERED_SOURCES names {entry!r}, which is not a JS source "
-                    "under extensions/ today — remove the stale entry",
+                    "under extensions/ or a TypeScript source under "
+                    "compass-extensions/*/src/ today; remove the stale entry",
                 )
 
     def test_every_entry_is_genuinely_uncovered(self):
-        harnesses = [h for h in harness_files() if h.name not in INFRASTRUCTURE_HARNESSES]
+        harnesses = [h for h in _behavior_harnesses() if h.name not in INFRASTRUCTURE_HARNESSES]
         harness_texts = {h: h.read_text(encoding="utf-8") for h in harnesses}
         test_texts = {str(p): p.read_text(encoding="utf-8") for p in test_modules()}
         by_rel = {_repo_relative(source): source for source in _all_sources()}
@@ -180,6 +201,32 @@ class TestHelpers(unittest.TestCase):
             "'light-style', 'extension.js');"
         )
         self.assertTrue(harness_covers_source(harness, source))
+
+    def test_harness_covers_source_matches_relative_import(self):
+        source = REPO_ROOT / "compass-extensions" / "brew-search" / "src" / "brew.ts"
+        harness = 'import { parseIndex } from "../compass-extensions/brew-search/src/brew.ts";'
+        self.assertTrue(harness_covers_source(harness, source))
+
+    def test_harness_covers_source_rejects_unrelated_relative_import(self):
+        source = REPO_ROOT / "compass-extensions" / "brew-search" / "src" / "index.ts"
+        harness = 'import { parseIndex } from "../compass-extensions/brew-search/src/brew.ts";'
+        self.assertFalse(harness_covers_source(harness, source))
+
+    def test_compass_sources_are_part_of_the_gate(self):
+        rels = {_repo_relative(source) for source in _all_sources()}
+        self.assertIn("compass-extensions/brew-search/src/brew.ts", rels)
+        self.assertIn("compass-extensions/ai-command/src/ask.tsx", rels)
+
+    def test_harness_path_built_from_imported_repo_root_is_launched(self):
+        harness = REPO_ROOT / "tests" / "compass_logic.mjs"
+        test = (
+            "import shutil, subprocess\n"
+            "from extension_manifest import REPO_ROOT\n"
+            'NODE = shutil.which("node")\n'
+            'HARNESS = REPO_ROOT / "tests" / "compass_logic.mjs"\n'
+            "subprocess.run([NODE, str(HARNESS), 'x'])\n"
+        )
+        self.assertTrue(harness_is_exercised(harness, {"test_x.py": test}))
 
     def test_harness_covers_source_rejects_unrelated_path(self):
         source = REPO_ROOT / "extensions" / "light-style" / "extension.js"

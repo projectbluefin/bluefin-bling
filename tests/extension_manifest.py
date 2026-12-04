@@ -15,6 +15,7 @@ from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 EXTENSIONS_DIR = REPO_ROOT / "extensions"
+COMPASS_DIR = REPO_ROOT / "compass-extensions"
 TESTS_DIR = Path(__file__).resolve().parent
 
 UUID_DOMAIN = "projectbluefin.io"
@@ -55,6 +56,17 @@ def load_metadata(ext_dir: Path) -> dict:
 def js_sources(ext_dir: Path) -> list[Path]:
     """Return every JavaScript source shipped by an extension."""
     return sorted(ext_dir.rglob("*.js"))
+
+
+def compass_sources() -> list[Path]:
+    """Return every TypeScript source shipped by a Compass extension."""
+    if not COMPASS_DIR.is_dir():
+        return []
+    return sorted(
+        path
+        for pattern in ("*/src/**/*.ts", "*/src/**/*.tsx")
+        for path in COMPASS_DIR.glob(pattern)
+    )
 
 
 def schema_files(ext_dir: Path) -> list[Path]:
@@ -287,6 +299,15 @@ def harness_files() -> list[Path]:
     return sorted(TESTS_DIR.glob("*_harness.mjs"))
 
 
+def compass_harness_files() -> list[Path]:
+    """Return every Compass behavior harness under tests/, sorted by name.
+
+    These import TypeScript sources directly and never go through the GNOME
+    module shim, so they are kept apart from ``harness_files()``.
+    """
+    return sorted(TESTS_DIR.glob("compass_*.mjs"))
+
+
 def test_modules() -> list[Path]:
     """Return every test module under tests/, sorted by name."""
     return sorted(TESTS_DIR.glob("test_*.py"))
@@ -311,6 +332,12 @@ def harness_covers_source(harness_source: str, source: Path) -> bool:
     """
     wanted = source.resolve().relative_to(REPO_ROOT).parts
     literals = _quoted_literals(harness_source)
+    # An ES module import names its target as one relative specifier, e.g.
+    # ``from "../compass-extensions/brew-search/src/brew.ts"``. Harnesses live
+    # in tests/, so resolve such specifiers from there.
+    for literal in literals:
+        if literal.startswith(("./", "../")) and (TESTS_DIR / literal).resolve() == source.resolve():
+            return True
     if len(wanted) > len(literals):
         return False
     for start in range(len(literals) - len(wanted) + 1):
@@ -332,7 +359,14 @@ def _python_launches(text: str, test_file: Path) -> list[tuple[str, Path]]:
         if isinstance(node, ast.Constant):
             return node.value
         if isinstance(node, ast.Name):
-            return bindings.get(node.id)
+            bound = bindings.get(node.id)
+            # Tests import these roots from this module; resolve them so a
+            # path built from REPO_ROOT or TESTS_DIR is still recognised.
+            if bound == ("import", "extension_manifest.REPO_ROOT"):
+                return REPO_ROOT
+            if bound == ("import", "extension_manifest.TESTS_DIR"):
+                return TESTS_DIR
+            return bound
         if isinstance(node, (ast.List, ast.Tuple)):
             return [value(item, bindings) for item in node.elts]
         if isinstance(node, ast.Attribute):
