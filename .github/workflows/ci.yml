@@ -40,7 +40,7 @@ jobs:
       # The unittest suite runs `node --check` over every JS source and skips the
       # check only when node is absent. Set up node so the gate actually runs.
       - name: Set up Node
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: "26"
 
