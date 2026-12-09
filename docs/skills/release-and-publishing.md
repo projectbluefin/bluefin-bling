@@ -43,7 +43,20 @@ pin.
 
 ## Cutting a release
 
-Release only a commit that is already on `main` and green:
+[`.github/workflows/release.yml`](../../.github/workflows/release.yml) handles
+both scheduled biweekly releases and manual releases:
+
+- **Scheduled (biweekly)**: Runs Mondays at `06:00 UTC`. `scripts/check_release_due.py`
+  skips the run unless at least 13 days have elapsed since the latest release
+  and tracked files under `extensions/` have changed since the highest
+  `YY.MM.N` tag. Non-extension commits (CI, docs, compass, tests) never
+  trigger a scheduled release. It also skips if `main` `HEAD` does not have a
+  successful `ci` run.
+- **Urgent / manual (`workflow_dispatch`)**: Bypasses the biweekly wait; still
+  requires changes under `extensions/` unless the `force` input is enabled, and
+  requires a successful `ci` run on `main` `HEAD`.
+- **Direct tag push**: Release a specific commit that is already on `main` and
+  green:
 
 ```bash
 git fetch origin main
@@ -55,12 +68,13 @@ git tag -a "$tag" -m "$tag"
 git push origin "$tag"
 ```
 
-Pushing a calendar tag runs [`.github/workflows/release.yml`](../../.github/workflows/release.yml):
+When a release is due or tagged, the workflow:
 
-1. Rejects tags that are not `YY.MM.N`.
-2. Requires a successful `ci` run for the exact tagged commit.
+1. Rejects tags that are not `YY.MM.N` (on tag push) or computes the next
+   `YY.MM.N` tag with `scripts/next-version.sh`.
+2. Requires a successful `ci` run for the exact target commit on `main`.
 3. Runs `scripts/pack_extensions.py`, which discovers every folder under
-   `extensions/` and archives its tracked files at the tag with
+   `extensions/` and archives its tracked files at that commit with
    `git archive`. Contents sit at the archive root, so
    `gnome-extensions install --force <extension>.zip` works directly.
 4. Writes `SHA256SUMS` and publishes a non-draft, latest GitHub release with
