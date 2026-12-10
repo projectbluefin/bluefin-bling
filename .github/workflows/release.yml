@@ -12,11 +12,6 @@ on:
   schedule:
     - cron: "0 6 * * 1"
   workflow_dispatch:
-    inputs:
-      force:
-        description: "Cut a release even if extensions/ has not changed since the last tag"
-        type: boolean
-        default: false
 
 permissions: {}
 
@@ -47,7 +42,6 @@ jobs:
         id: plan
         env:
           GH_TOKEN: ${{ github.token }}
-          FORCE_RELEASE: ${{ inputs.force || false }}
         run: |
           set -euo pipefail
 
@@ -96,9 +90,6 @@ jobs:
             --min-days 13
             --last-published-at "$last_published"
           )
-          if [[ "$FORCE_RELEASE" == "true" ]]; then
-            args+=(--force)
-          fi
 
           decision="$(python3 scripts/check_release_due.py "${args[@]}")"
           due="$(jq -r '.due' <<< "$decision")"

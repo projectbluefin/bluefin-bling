@@ -53,8 +53,8 @@ both scheduled biweekly releases and manual releases:
   trigger a scheduled release. It also skips if `main` `HEAD` does not have a
   successful `ci` run.
 - **Urgent / manual (`workflow_dispatch`)**: Bypasses the biweekly wait; still
-  requires changes under `extensions/` unless the `force` input is enabled, and
-  requires a successful `ci` run on `main` `HEAD`.
+  requires changes under `extensions/` since the highest `YY.MM.N` tag and a
+  successful `ci` run on `main` `HEAD`.
 - **Direct tag push**: Release a specific commit that is already on `main` and
   green:
 

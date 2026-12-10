@@ -3,7 +3,7 @@
 
 Checks the highest calendar release tag (YY.MM.N), enforces a minimum cadence
 for scheduled runs, and verifies that tracked files under ``extensions/``
-changed since that tag unless ``--force`` is passed.
+changed since that tag.
 """
 
 from __future__ import annotations
@@ -71,7 +71,6 @@ def check_release_due(
     min_days: int,
     last_published_at: str = "",
     now: str = "",
-    force: bool = False,
 ) -> dict[str, object]:
     """Return a JSON-serializable release decision dict."""
     last_tag = highest_calendar_tag(root)
@@ -100,31 +99,24 @@ def check_release_due(
                 "last_tag": last_tag,
             }
 
-    if not force:
-        changed = [
-            line.strip()
-            for line in git(
-                root, "diff", "--name-only", f"{last_tag}..HEAD", "--", "extensions/"
-            ).splitlines()
-            if line.strip()
-        ]
-        if not changed:
-            return {
-                "due": False,
-                "reason": f"no changes under extensions/ since {last_tag}",
-                "last_tag": last_tag,
-            }
+    changed = [
+        line.strip()
+        for line in git(
+            root, "diff", "--name-only", f"{last_tag}..HEAD", "--", "extensions/"
+        ).splitlines()
+        if line.strip()
+    ]
+    if not changed:
         return {
-            "due": True,
-            "reason": (
-                f"{len(changed)} file(s) changed under extensions/ since {last_tag}"
-            ),
+            "due": False,
+            "reason": f"no changes under extensions/ since {last_tag}",
             "last_tag": last_tag,
         }
-
     return {
         "due": True,
-        "reason": f"forced release since {last_tag}",
+        "reason": (
+            f"{len(changed)} file(s) changed under extensions/ since {last_tag}"
+        ),
         "last_tag": last_tag,
     }
 
@@ -140,7 +132,6 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--min-days", type=int, default=13)
     parser.add_argument("--last-published-at", default="")
     parser.add_argument("--now", default="")
-    parser.add_argument("--force", action="store_true")
     args = parser.parse_args(argv)
 
     decision = check_release_due(
@@ -149,7 +140,6 @@ def main(argv: list[str] | None = None) -> int:
         min_days=args.min_days,
         last_published_at=args.last_published_at,
         now=args.now,
-        force=args.force,
     )
     print(json.dumps(decision))
     return 0

@@ -160,7 +160,7 @@ class ReleaseDueTests(unittest.TestCase):
         self.assertTrue(decision["due"])
         self.assertEqual(decision["last_tag"], "26.12.0")
 
-    def test_workflow_dispatch_skips_without_extension_changes_unless_forced(self):
+    def test_workflow_dispatch_skips_without_extension_changes(self):
         git(self.root, "tag", "26.12.0")
         commit_file(
             self.root,
@@ -168,12 +168,9 @@ class ReleaseDueTests(unittest.TestCase):
             "# bluefin-bling\n",
             "docs: update readme",
         )
-        unforced = self.run_check("--event", "workflow_dispatch")
-        self.assertFalse(unforced["due"])
-
-        forced = self.run_check("--event", "workflow_dispatch", "--force")
-        self.assertTrue(forced["due"])
-        self.assertEqual(forced["last_tag"], "26.12.0")
+        decision = self.run_check("--event", "workflow_dispatch")
+        self.assertFalse(decision["due"])
+        self.assertEqual(decision["last_tag"], "26.12.0")
 
     def test_picks_highest_numeric_calendar_tag(self):
         git(self.root, "tag", "26.12.9")
@@ -214,6 +211,8 @@ class ReleaseDueTests(unittest.TestCase):
         ):
             self.assertIn(needle, text)
         self.assertIsNone(re.search(r"run:[\s\S]*\$\{\{\s*inputs\.", text))
+        self.assertNotIn("--force", text)
+        self.assertNotIn("force:", text)
 
 
 if __name__ == "__main__":
