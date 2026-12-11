@@ -112,6 +112,7 @@ For connected devices, `/rest/db/completion` reports `remoteState: "valid"` once
 - Clearing invitation memory on network/HTTP/JSON failure. Folder offers are keyed by folder **and offering device**.
 - Treating module reload as fresh code. GNOME may reject a new extension version in the current session; save work and log out/in rather than weakening production guards.
 - Testing with real Documents before explicit sharing approval. Use disposable folders and compare file hashes on every peer.
+- Waiting on real Syncthing peers with default redial timing. After three forced redials in two minutes, a dropped link waits `reconnectionIntervalS` (20s in a generated config) per address; sharing a folder can itself drop the link while the folder restarts. Set the disposable peers' `reconnectionIntervalS` to 5 (Syncthing raises anything lower to 5) so each reconnect takes at most about 5s.
 
 ## Verification
 
