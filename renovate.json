@@ -3,17 +3,6 @@
   "extends": [
     "local>projectbluefin/renovate-config"
   ],
-  "packageRules": [
-    {
-      "description": "Rate-limit projectbluefin/testsuite digest bumps to monthly",
-      "matchManagers": ["github-actions"],
-      "matchPackageNames": [
-        "projectbluefin/testsuite",
-        "/^projectbluefin\\/testsuite\\//"
-      ],
-      "schedule": ["on the first day of the month"]
-    }
-  ],
   "customManagers": [
     {
       "customType": "regex",
@@ -85,6 +74,15 @@
       ],
       "additionalBranchPrefix": "human-merge-paths-",
       "automerge": false
+    },
+    {
+      "description": "Rate-limit projectbluefin/testsuite digest bumps to monthly",
+      "matchManagers": ["github-actions"],
+      "matchPackageNames": [
+        "projectbluefin/testsuite",
+        "/^projectbluefin\\/testsuite\\//"
+      ],
+      "schedule": ["on the first day of the month"]
     }
   ]
 }
