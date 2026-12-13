@@ -295,21 +295,35 @@ function existingDirectory(path, home) {
     return {path: canonical, resolved};
 }
 
+function decodeXmlEntities(value) {
+    const entities = {amp: '&', lt: '<', gt: '>', quot: '"', apos: "'"};
+    return value.replace(/&(?:(amp|lt|gt|quot|apos)|#(\d+)|#x([0-9a-fA-F]+));/g, (match, named, dec, hex) => {
+        if (named)
+            return entities[named];
+        const cp = dec ? Number.parseInt(dec, 10) : Number.parseInt(hex, 16);
+        if (!Number.isInteger(cp) || cp < 0 || cp > 0x10FFFF || (cp >= 0xD800 && cp <= 0xDFFF))
+            return match;
+        return String.fromCodePoint(cp);
+    });
+}
+
 // Folders added in the Syncthing web UI live only in config.xml. Mount any that
 // already exist as directories so the container can reach them after a restart.
 function configuredFolderPaths(stateDir, home) {
     const contents = readOwned(GLib.build_filenamev([stateDir, 'config.xml']));
     if (contents === null)
         return [];
-    const entities = {amp: '&', lt: '<', gt: '>', quot: '"', apos: "'"};
+    const stripped = contents
+        .replace(/<!--[\s\S]*?-->/g, '')
+        .replace(/<defaults\b[^>]*>[\s\S]*?<\/defaults>/g, '');
     const paths = [];
-    for (const [, attributes] of contents.matchAll(/<folder\s([^>]*)>/g)) {
+    for (const [, attributes] of stripped.matchAll(/<folder\s([^>]*)>/g)) {
         const raw = attributes.match(/(?:^|\s)path=(?:"([^"]*)"|'([^']*)')/);
         const value = raw?.[1] ?? raw?.[2];
         if (!value)
             continue;
         try {
-            paths.push(resolveLegacyFolderPath(value.replace(/&(amp|lt|gt|quot|apos);/g, (_, name) => entities[name]), home));
+            paths.push(resolveLegacyFolderPath(decodeXmlEntities(value), home));
         } catch (_) {
             // Unusable paths stay unmounted; the daemon reports them itself.
         }
@@ -462,7 +476,8 @@ function prepare(request) {
     }
     for (const path of configuredFolderPaths(stateDir, home)) {
         const target = existingDirectory(path, home);
-        if (target && !Array.from(mounts.values()).includes(target.path))
+        if (target && target.path !== '/var/syncthing/config' &&
+            !Array.from(mounts.values()).includes(target.path))
             mounts.set(`configured:${target.path}`, target.path);
     }
     const previousEnv = readOwned(envFile);
