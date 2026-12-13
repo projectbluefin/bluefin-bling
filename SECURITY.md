@@ -35,9 +35,12 @@ introduced by this repository's integration.
 The deployment helper and rootless container operate as the desktop user's UID;
 this is not an elevated system service or an isolation boundary against other
 processes running as that user. The container mounts its private state and
-selected XDG, migrated or explicitly supplied folders, not the whole home.
-Mounting a folder does not grant a peer permission to sync it: device and folder
-sharing approval remains in Syncthing's web UI.
+selected XDG, migrated, explicitly supplied, or existing non-hidden user-owned
+folders under `$HOME` configured in Syncthing's `config.xml`, not the whole home
+(dot-directories, XDG config/data/state/cache trees, and paths outside `$HOME`
+are refused for `config.xml` auto-mounts). Mounting a folder does not grant a
+peer permission to sync it: device and folder sharing approval remains in
+Syncthing's web UI.
 
 The managed GUI/API endpoint is HTTP on `127.0.0.1`, with REST requests
 authenticated by `X-API-Key`. Loopback is reachable by other local users; API-key

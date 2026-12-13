@@ -331,6 +331,53 @@ function configuredFolderPaths(stateDir, home) {
     return paths;
 }
 
+function configuredFolderForbiddenRoots(stateDir, quadletDir) {
+    const candidates = [
+        GLib.get_user_config_dir(),
+        GLib.get_user_data_dir(),
+        GLib.get_user_state_dir(),
+        GLib.get_user_cache_dir(),
+        stateDir,
+        quadletDir,
+    ];
+    const roots = new Set();
+    for (const candidate of candidates) {
+        if (!candidate)
+            continue;
+        try {
+            const canonical = absolutePath(candidate);
+            roots.add(canonical);
+            if (file(canonical).query_exists(null)) {
+                const resolved = command(['/usr/bin/realpath', '-e', '--', canonical], true);
+                if (resolved)
+                    roots.add(resolved);
+            }
+        } catch (_) {
+            // Ignore malformed XDG overrides here; safe-path checks still enforce $HOME/non-dot bounds.
+        }
+    }
+    return [...roots];
+}
+
+function isSafeConfiguredFolder(target, home, forbiddenRoots) {
+    if (!target.resolved.startsWith(`${home}/`))
+        return false;
+    if (info(target.resolved)?.get_attribute_uint32('unix::uid') !== UID)
+        return false;
+    if (target.resolved.slice(home.length + 1).split('/').some(segment => segment.startsWith('.')))
+        return false;
+    if (target.path.startsWith(`${home}/`) &&
+        target.path.slice(home.length + 1).split('/').some(segment => segment.startsWith('.')))
+        return false;
+    for (const root of forbiddenRoots) {
+        for (const candidate of [target.resolved, target.path]) {
+            if (candidate === root || candidate.startsWith(`${root}/`) || root.startsWith(`${candidate}/`))
+                return false;
+        }
+    }
+    return true;
+}
+
 function nativeAutostartLink(serviceName) {
     if (serviceName !== 'syncthing.service')
         return null;
@@ -474,9 +521,10 @@ function prepare(request) {
         if (!Array.from(mounts.values()).includes(target.path))
             mounts.set(`extra:${target.path}`, target.path);
     }
+    const forbiddenConfiguredRoots = configuredFolderForbiddenRoots(stateDir, quadletDir);
     for (const path of configuredFolderPaths(stateDir, home)) {
         const target = existingDirectory(path, home);
-        if (target && target.path !== '/var/syncthing/config' &&
+        if (target && isSafeConfiguredFolder(target, home, forbiddenConfiguredRoots) &&
             !Array.from(mounts.values()).includes(target.path))
             mounts.set(`configured:${target.path}`, target.path);
     }

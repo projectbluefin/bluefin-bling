@@ -443,6 +443,50 @@ class SyncthingServiceBehavior(unittest.TestCase):
         self.assertNotIn(escaped_audio, updated_text)
         self.assertNotIn(str(tilde), updated_text)
 
+    def test_web_ui_configured_folders_refuse_sensitive_and_outside_home_paths(self):
+        audiobooks = self.home / "Audiobooks"
+        audiobooks.mkdir()
+        dot_ssh = self.home / ".ssh"
+        dot_ssh.mkdir()
+        dot_systemd = self.home / ".config" / "systemd"
+        dot_systemd.mkdir(parents=True)
+        sneaky_link = self.home / "SneakyLink"
+        sneaky_link.symlink_to(dot_ssh)
+        xdg_data = self.home / "data"
+        xdg_data.mkdir()
+        xdg_cache = self.home / "cache"
+        xdg_cache.mkdir()
+        outside_home = Path(self.temporary.name) / "outside-home"
+        outside_home.mkdir()
+        self.invoke()
+        forbidden_paths = [
+            dot_ssh,
+            dot_systemd,
+            sneaky_link,
+            self.config,
+            self.quadlet_dir,
+            self.state,
+            self.state_dir,
+            xdg_data,
+            xdg_cache,
+            outside_home,
+            self.runtime_dir,
+        ]
+        entries = [f'<folder id="safe" path="{audiobooks}"></folder>']
+        for idx, path in enumerate(forbidden_paths):
+            entries.append(f'<folder id="f{idx}" path="{path}"></folder>')
+        (self.state_dir / "config.xml").write_text("<configuration>" + "".join(entries) + "</configuration>")
+        self.invoke()
+        text = self.quadlet.read_text()
+        self.assertIn(f"Volume={audiobooks}:{audiobooks}:rw", text)
+        volume_lines = [line for line in text.splitlines() if line.startswith("Volume=")]
+        for path in forbidden_paths:
+            escaped = str(path).replace("%", "%%")
+            self.assertFalse(
+                any(line.startswith(f"Volume={escaped}:{escaped}:") for line in volume_lines),
+                f"Forbidden path {path} was mounted in Quadlet: {volume_lines}",
+            )
+
     def test_captured_legacy_paths_survive_explicit_replacement_and_missing_folder(self):
         legacy = self.home / 'Legacy %% "été" sync'
         explicit = self.home / "manual mount"

@@ -135,7 +135,9 @@ the private configuration and user Quadlet. Install the whole extension director
 including its helper and container template. After replacing an already-loaded
 extension version on Wayland, save work and log out/in to load the new code.
 
-The rootless container mounts only selected folders. It deliberately disables
+The rootless container mounts only selected XDG, migrated, explicit, and existing
+non-hidden home folders configured in Syncthing (excluding dot-directories, XDG
+config/data/state/cache trees, and paths outside `$HOME`). It deliberately disables
 container SELinux labeling rather than relabeling user files; user namespaces,
 same-UID execution, dropped capabilities and no-new-privileges remain in place.
 See [container integration](docs/skills/syncthing-container-integration.md) for the
