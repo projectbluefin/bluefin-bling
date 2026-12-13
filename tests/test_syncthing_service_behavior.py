@@ -402,6 +402,22 @@ class SyncthingServiceBehavior(unittest.TestCase):
         self.assertFalse(provisioned["nativeStartRequired"])
         self.assertFalse(self.invoke(port=19384)["restartRequired"])
 
+    def test_folders_configured_in_the_web_ui_are_mounted(self):
+        audio = self.home / "Audio & books"
+        audio.mkdir()
+        missing = self.home / "Gone"
+        self.invoke()
+        (self.state_dir / "config.xml").write_text(
+            '<configuration><folder id="a" path="' + str(audio).replace("&", "&amp;") + '"></folder>'
+            f'<folder id="b" path="{missing}"></folder>'
+            f'<folder id="c" path="{self.home}"></folder></configuration>')
+        self.invoke()
+        text = self.quadlet.read_text()
+        escaped = str(audio).replace("%", "%%")
+        self.assertIn(f"Volume={escaped}:{escaped}:rw", text)
+        self.assertNotIn(str(missing), text)
+        self.assertNotIn(f"Volume={self.home}:", text)
+
     def test_captured_legacy_paths_survive_explicit_replacement_and_missing_folder(self):
         legacy = self.home / 'Legacy %% "été" sync'
         explicit = self.home / "manual mount"
