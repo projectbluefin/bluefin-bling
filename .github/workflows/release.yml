@@ -1,7 +1,7 @@
 name: Release
 
 # Releases use the factory calendar scheme YY.MM.N (for example 26.12.0).
-# A weekly Monday schedule cuts a release when at least 13 days have passed
+# A weekly Wednesday schedule cuts a release when at least 13 days have passed
 # since the last release and tracked files under extensions/ have changed,
 # giving an effective biweekly cadence without publishing empty churn. Manual
 # workflow_dispatch and YY.MM.N tag pushes remain available for urgent releases.
@@ -10,7 +10,7 @@ on:
     tags:
       - "[0-9]*"
   schedule:
-    - cron: "0 6 * * 1"
+    - cron: "0 6 * * 3"
   workflow_dispatch:
 
 permissions: {}

@@ -1,7 +1,7 @@
 ---
 name: release-and-publishing
 version: "1.0"
-last_updated: "2026-12-03"
+last_updated: "2026-12-15"
 one_line_purpose: Cut calendar-versioned extension releases and pin them from images.
 entry_point: docs/skills/release-and-publishing.md
 category: ci-ops
@@ -46,7 +46,7 @@ pin.
 [`.github/workflows/release.yml`](../../.github/workflows/release.yml) handles
 both scheduled biweekly releases and manual releases:
 
-- **Scheduled (biweekly)**: Runs Mondays at `06:00 UTC`. `scripts/check_release_due.py`
+- **Scheduled (biweekly)**: Runs Wednesdays at `06:00 UTC`. `scripts/check_release_due.py`
   skips the run unless at least 13 days have elapsed since the latest release
   and tracked files under `extensions/` have changed since the highest
   `YY.MM.N` tag. Non-extension commits (CI, docs, compass, tests) never
