@@ -85,7 +85,7 @@ export default class SyncthingToggleExtensionPreferences extends ExtensionPrefer
 		const startStopOnlySwitch = new Adw.SwitchRow({
 			title: _('Start/Stop only'),
 			subtitle: _(
-				'Only change sharing for this session; leave the login startup preference unchanged.'
+				'Only change sharing for this session; leave the login startup preference unchanged unless Start on login is on.'
 			),
 		})
 
@@ -100,7 +100,7 @@ export default class SyncthingToggleExtensionPreferences extends ExtensionPrefer
 		const startOnLoginSwitch = new Adw.SwitchRow({
 			title: _('Start on login'),
 			subtitle: _(
-				'Keep Syncthing starting at login even after you stop sharing for this session. Takes effect the next time sharing is started or stopped. Ignored when Start/Stop only is on.'
+				'Keep Syncthing starting at login even after you stop sharing for this session, including when Start/Stop only is on. Takes effect the next time sharing is started or stopped.'
 			),
 		})
 

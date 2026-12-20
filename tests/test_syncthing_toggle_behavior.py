@@ -612,6 +612,16 @@ class SyncthingApiControlTests(unittest.TestCase):
         self.assertTrue(result["stopped"]["autostart"])
         self.assertTrue(result["login"]["running"])
 
+    def test_start_on_login_is_not_ignored_when_start_stop_only_is_on(self):
+        for autostart in [False, True]:
+            with self.subTest(autostart=autostart):
+                result = run_scenario("startOnLogin", startStopOnly=True, autostart=autostart)
+                self.assertTrue(result["on"]["autostart"])
+                self.assertEqual(autostart_changes(result["on"]), [True])
+                self.assertFalse(result["stopped"]["running"])
+                self.assertTrue(result["stopped"]["autostart"])
+                self.assertTrue(result["login"]["running"])
+
     def test_start_stop_only_leaves_the_login_choice_untouched(self):
         for autostart in [False, True]:
             with self.subTest(autostart=autostart):

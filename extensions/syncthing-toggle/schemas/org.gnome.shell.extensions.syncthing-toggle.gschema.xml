@@ -5,12 +5,12 @@
 		<key name="start-stop-only" type="b">
 			<default>false</default>
 			<summary>Change sharing without changing login startup</summary>
-			<description>Set to true to start or stop the container without changing its login startup preference.</description>
+			<description>Set to true to start or stop the container without changing its login startup preference, unless Start on login is enabled.</description>
 		</key>
 		<key name="start-on-login" type="b">
 			<default>false</default>
 			<summary>Keep file sharing enabled at login</summary>
-			<description>Set to true to keep the managed Syncthing unit enabled at login even when sharing is stopped for the current session. Applied the next time sharing is started or stopped.</description>
+			<description>Set to true to keep the managed Syncthing unit enabled at login even when sharing is stopped for the current session, including when Start/Stop only is enabled. Applied the next time sharing is started or stopped.</description>
 		</key>
 		<key name="service-name" type="s">
 			<default>'syncthing.service'</default>
