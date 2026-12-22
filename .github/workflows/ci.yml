@@ -55,9 +55,15 @@ jobs:
       # Ubuntu's Podman package supplies the real Quadlet generator; dry-run
       # generation does not start containers or require an active user manager.
       - name: Install validation runtimes
+        shell: bash
         run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends libglib2.0-bin gjs xdg-user-dirs podman coreutils systemd
+          # These packages come from Ubuntu. Keep unrelated runner feeds out of
+          # both commands so a feed outage cannot prevent validation from running.
+          ubuntu_sources=/etc/apt/sources.list.d/ubuntu.sources
+          test -s "$ubuntu_sources"
+          apt_sources=(-o "Dir::Etc::sourcelist=$ubuntu_sources" -o Dir::Etc::sourceparts=-)
+          sudo apt-get "${apt_sources[@]}" update
+          sudo apt-get "${apt_sources[@]}" install -y --no-install-recommends libglib2.0-bin gjs xdg-user-dirs podman coreutils systemd
           for tool in realpath id sh timeout systemctl; do
             test -x "/usr/bin/$tool"
           done

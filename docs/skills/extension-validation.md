@@ -79,7 +79,14 @@ scenario remains guarded by the host's actual unit state; a green result with
 local dependency skips is not proof of the omitted paths.
 
 Pull requests and pushes to `main` are validated automatically by CI
-(`.github/workflows/ci.yml`). Run the suite above locally before opening a PR,
+(`.github/workflows/ci.yml`). The **Install validation runtimes** step uses the
+runner's `/etc/apt/sources.list.d/ubuntu.sources` for both APT commands. This
+keeps the runner's Ubuntu mirrors and signature checks in use and prevents an
+outage in an unused feed such as Microsoft's package repository from stopping
+the job before tests start. When this step fails, check the package index and
+install output before investigating test regressions.
+
+Run the suite above locally before opening a PR,
 and compile the schemas the same way CI does:
 
 ```bash
@@ -455,6 +462,9 @@ grep -n "continue" tests/test_extension_metadata.py
 python3 -c "import yaml; d=yaml.safe_load(open('.github/workflows/ci.yml')); print(list(d[True].keys()))"
 grep -n "run:" .github/workflows/ci.yml
 grep -n "curl " .github/workflows/ci.yml
+
+# Which APT sources are used to install the validation runtimes?
+sed -n '/name: Install validation runtimes/,/for tool/p' .github/workflows/ci.yml
 
 # Helper dependencies, skip guards, filesystem isolation and generator invocation
 grep -nE 'GJS =|GENERATOR =|podman-system-generator|/usr/libexec/podman/quadlet|skipUnless|skipTest|/usr/bin/|XDG_|--dryrun' tests/test_syncthing_service_behavior.py
