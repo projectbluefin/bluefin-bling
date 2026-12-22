@@ -1016,6 +1016,20 @@ class MeteredRequestAcrossSessionsTests(unittest.TestCase):
         self.assertFalse(after["running"])
         self.assertEqual(autostart_changes(after), [])
 
+    def test_start_on_login_preserves_a_held_request_with_start_stop_only(self):
+        result = run_scenario("meteredLogin", startStopOnly=True, startOnLogin=True, loginMetered=True)
+        held, login, after = result["held"], result["login"], result["after"]
+        self.assertFalse(held["running"])
+        self.assertFalse(held["autostart"])
+        self.assertTrue(held["resumeWhenUnmetered"])
+        self.assertTrue(login["paused"])
+        self.assertFalse(login["running"])
+        self.assertTrue(login["resumeWhenUnmetered"])
+        self.assertTrue(after["running"])
+        self.assertTrue(after["autostart"])
+        self.assertFalse(after["resumeWhenUnmetered"])
+        self.assertEqual(autostart_changes(after), [True])
+
     def test_pausing_an_autostarted_unit_records_no_held_request(self):
         result = run_scenario("meteredLogin", pausedRunning=True)
         held, login = result["held"], result["login"]

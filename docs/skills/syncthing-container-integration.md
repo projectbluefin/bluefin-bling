@@ -88,6 +88,8 @@ Persist captured migration mounts separately from explicit extra mounts. Preserv
 
 New persistence comes from Quadlet's `[Install] WantedBy=default.target`, followed by `daemon-reload`; generated services cannot be enabled with `systemctl enable`, including the managed `syncthing.service` that Quadlet generates under `/run/user/<uid>/systemd/generator/`. A toggle-on still sets login intent by default; the explicit "Start on login" preference keeps that intent across a session stop, and applies through the same `autostart` helper on the next start/stop. Automatic metered pause does not erase the user's persistent on intent. Start/Stop only leaves login intent unchanged unless "Start on login" is on, in which case the explicit login preference still keeps the unit enabled at login. See [Quadlet enable semantics](https://docs.podman.io/en/latest/markdown/podman-systemd.unit.5.html).
 
+When a metered connection defers a request to start sharing, the toggle saves it in `resume-when-unmetered` until it can start the service. Use the same Start on login override when saving and restoring this request as when applying login startup. This lets a request made with both preferences on survive logout and wait for an unmetered connection.
+
 Folders created later in the web UI exist only in the state's `config.xml`. On every helper run, `service.js` mounts each configured folder path that is an existing, user-owned non-hidden directory strictly under `$HOME` (refusing home, root, ancestors, dot-directories/symlinks to them, paths outside `$HOME`, and XDG config/data/state/cache trees), so the generated Quadlet gives the daemon access after the next restart. Without the mount the daemon fails with `mkdir ...: permission denied` for a path that exists on the host ([issue #316](https://github.com/projectbluefin/bluefin-bling/issues/316)). These mounts are derived, not persisted; deleting a folder in the web UI drops its mount at the next helper run.
 
 Retiring a custom share is a configuration operation, not a data deletion. Remove its peer offers on every sharing host before deleting its folder definition through `/rest/config/folders/<id>`; otherwise a peer with `autoAcceptFolders` can offer it again. Remove its mount from both `extraPaths` and captured `legacyPaths` in `desktop.json`, then use `service.js` to regenerate the Quadlet and acknowledge provisioning only after restart/API health. Clearing explicit extras alone preserves captured migration mounts. Compare user-file inventories separately from `.stfolder` metadata, which Syncthing removes when a folder is unconfigured.
@@ -120,6 +122,8 @@ For connected devices, `/rest/db/completion` reports `remoteState: "valid"` once
 
 ```bash
 python3 -m unittest discover -s tests -t tests -v
+# Deferred starts across logout, including when both login preferences are on
+python3 -m unittest discover -s tests -t tests -p test_syncthing_toggle_behavior.py -k MeteredRequestAcrossSessionsTests -v
 # Controller/menu sharing behavior and optional real loopback-only peer proof
 python3 -m unittest discover -s tests -t tests -v -p 'test_syncthing_sharing_behavior.py'
 SYNCTHING_TEST_BINARY=/path/to/syncthing python3 -m unittest discover -s tests -t tests -v -p 'test_syncthing_sharing_integration.py'
