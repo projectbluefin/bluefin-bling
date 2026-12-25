@@ -50,6 +50,10 @@ const scenarios = {
 		return {
 			containers: parseDiscoveryOutput(text, options),
 			script: buildDiscoveryScript("/tmp/out", options),
+			stoppedScript: buildDiscoveryScript("/tmp/out", {
+				...options,
+				includeStopped: true,
+			}),
 		};
 	},
 

@@ -63,6 +63,12 @@ class TestCompassLogic(unittest.TestCase):
         self.assertIn("command -v distrobox", script)
         self.assertIn("distrobox list --no-color", script)
 
+    def test_including_stopped_containers_asks_the_runtimes_for_all(self):
+        script = run_scenario("discovery-output")["stoppedScript"]
+        self.assertIn("podman ps --all --format", script)
+        self.assertIn("docker ps --all --format", script)
+        self.assertNotIn("status=running", script)
+
     def test_stopped_container_command_is_one_argument_to_the_terminal(self):
         result = run_scenario("stopped-container")
         command = result["command"]
