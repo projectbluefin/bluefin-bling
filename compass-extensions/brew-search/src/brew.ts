@@ -52,7 +52,12 @@ export function parseIndex(
 	return entries;
 }
 
-/** Match name and description, formulae before casks, with a bounded result set. */
+/**
+ * Match name and description with a bounded result set. Rank before cutting:
+ * short names such as `git` match hundreds of descriptions, which would
+ * otherwise push the package itself past the limit. Formulae come before casks
+ * within each rank.
+ */
 export function searchIndex(
 	index: PackageIndex,
 	query: string,
@@ -73,7 +78,13 @@ export function searchIndex(
 	const results: BrewPackage[] = [];
 	if (options.includeFormulae) results.push(...find(index.formulae, "formula"));
 	if (options.includeCasks) results.push(...find(index.casks, "cask"));
-	return results.slice(0, MAX_RESULTS);
+
+	const rank = (pkg: BrewPackage): number => {
+		const name = pkg.name.toLowerCase();
+		if (name === term) return 0;
+		return name.includes(term) ? 1 : 2;
+	};
+	return results.sort((a, b) => rank(a) - rank(b)).slice(0, MAX_RESULTS);
 }
 
 /** Install argv for a searched package. Never interpolates a shell string. */

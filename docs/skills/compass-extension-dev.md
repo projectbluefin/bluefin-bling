@@ -157,9 +157,10 @@ expecting a local extension to gain permissions; use `runInTerminal` instead.
   interpolation.
 - **Search does not depend on host CLIs.** `brew-search` queries
   formulae.brew.sh and caches a compact index with `Cache`; that works inside
-  the sandbox and fixes cask-only searches. Container runtimes are discovered
-  on the host with `command -v` inside the helper script, and a missing or
-  failing runtime is skipped.
+  the sandbox and fixes cask-only searches. Rank matches before applying a
+  result limit: a short name such as `git` appears in hundreds of descriptions.
+  Container runtimes are discovered on the host with `command -v` inside the
+  helper script, and a missing or failing runtime is skipped.
 - **Keep pure logic in separate modules.** Parsers and command builders should
   not import `@vicinae/api`, so they can be exercised by the Node harnesses in
   `tests/` without a running engine.

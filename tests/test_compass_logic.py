@@ -96,6 +96,19 @@ class TestCompassLogic(unittest.TestCase):
         self.assertEqual(result["empty"], [])
         self.assertEqual(result["capped"], 60)
 
+    def test_search_ranks_names_above_descriptions_before_the_limit(self):
+        results = run_scenario("brew-search-ranking")
+        self.assertEqual(len(results), 60)
+        self.assertEqual(
+            [(r["name"], r["kind"]) for r in results[:4]],
+            [
+                ("git", "formula"),
+                ("bagit", "formula"),
+                ("git-gui", "cask"),
+                ("a0", "formula"),
+            ],
+        )
+
     def test_install_and_page_links_distinguish_casks_from_formulae(self):
         result = run_scenario("brew-search-mixed")
         self.assertEqual(result["formulaInstall"], ["install", "ripgrep"])
