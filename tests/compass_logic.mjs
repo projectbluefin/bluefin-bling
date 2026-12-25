@@ -121,6 +121,22 @@ const scenarios = {
 		};
 	},
 
+	"brew-search-ranking"() {
+		const entry = (name, description = "") => ({ name, description });
+		const index = {
+			formulae: [
+				...Array.from({ length: 80 }, (_, i) => entry(`a${i}`, "Tool for git")),
+				entry("digit"),
+				entry("git", "Version control"),
+			],
+			casks: [entry("git", "Same name"), entry("git-gui")],
+		};
+		return searchIndex(index, "Git", {
+			includeFormulae: true,
+			includeCasks: true,
+		});
+	},
+
 	"container-open-terminal"() {
 		const base = { id: "abc123", name: "web", image: "nginx", status: "Up", state: "running" };
 		const quoted = { ...base, id: "a'b" };

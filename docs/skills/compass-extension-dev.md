@@ -160,6 +160,9 @@ expecting a local extension to gain permissions; use `runInTerminal` instead.
   the sandbox and fixes cask-only searches. Container runtimes are discovered
   on the host with `command -v` inside the helper script, and a missing or
   failing runtime is skipped.
+- **Rank before capping a result list.** The Homebrew index is alphabetical and
+  common words match hundreds of descriptions. `searchIndex` puts name matches
+  first, because a cap applied in index order hid `git` from a search for `git`.
 - **Keep pure logic in separate modules.** Parsers and command builders should
   not import `@vicinae/api`, so they can be exercised by the Node harnesses in
   `tests/` without a running engine.
