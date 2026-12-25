@@ -52,7 +52,11 @@ export function parseIndex(
 	return entries;
 }
 
-/** Match name and description, formulae before casks, with a bounded result set. */
+/**
+ * Match name and description with a bounded result set. Exact names come first,
+ * then other name matches, then description-only matches, so the cap never
+ * drops the package the user typed. Formulae come before casks at each rank.
+ */
 export function searchIndex(
 	index: PackageIndex,
 	query: string,
@@ -73,7 +77,13 @@ export function searchIndex(
 	const results: BrewPackage[] = [];
 	if (options.includeFormulae) results.push(...find(index.formulae, "formula"));
 	if (options.includeCasks) results.push(...find(index.casks, "cask"));
-	return results.slice(0, MAX_RESULTS);
+
+	const rank = ({ name }: BrewPackage): number => {
+		const lower = name.toLowerCase();
+		if (lower === term) return 0;
+		return lower.includes(term) ? 1 : 2;
+	};
+	return results.sort((a, b) => rank(a) - rank(b)).slice(0, MAX_RESULTS);
 }
 
 /** Install argv for a searched package. Never interpolates a shell string. */
