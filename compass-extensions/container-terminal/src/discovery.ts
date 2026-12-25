@@ -35,7 +35,10 @@ export function buildDiscoveryScript(
 	options: DiscoveryOptions,
 ): string {
 	const out = quote(outputPath);
-	const filter = options.includeStopped ? "" : " --filter status=running";
+	// Plain `ps` lists running containers only, so stopped ones need `--all`.
+	const filter = options.includeStopped
+		? " --all"
+		: " --filter status=running";
 	const lines: string[] = [`: > ${out}`];
 
 	if (options.enablePodman) {
