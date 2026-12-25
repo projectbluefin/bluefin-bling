@@ -160,6 +160,10 @@ expecting a local extension to gain permissions; use `runInTerminal` instead.
   the sandbox and fixes cask-only searches. Container runtimes are discovered
   on the host with `command -v` inside the helper script, and a missing or
   failing runtime is skipped.
+- **Ask the runtimes for stopped containers explicitly.** Plain `podman ps` and
+  `docker ps` list running containers only, so dropping the `status=running`
+  filter is not enough; pass `--all`. `distrobox list` always includes stopped
+  boxes.
 - **Rank before capping a result list.** The Homebrew index is alphabetical and
   common words match hundreds of descriptions. `searchIndex` puts name matches
   first, because a cap applied in index order hid `git` from a search for `git`.
