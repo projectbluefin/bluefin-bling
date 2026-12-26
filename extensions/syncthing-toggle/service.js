@@ -10,6 +10,9 @@ const encoder = new TextEncoder();
 const decoder = new TextDecoder('utf-8', {fatal: true});
 const ATTRIBUTES = 'standard::type,standard::is-symlink,unix::uid,unix::mode,unix::nlink';
 const NATIVE_UNIT_PATHS = ['/usr/lib/systemd/user/syncthing.service', '/lib/systemd/user/syncthing.service'];
+// Fedora's systemd package applies this drop-in to every user service, so it is
+// not a change to the Syncthing unit. Any other drop-in still counts as one.
+const VENDOR_DROP_IN = '/usr/lib/systemd/user/service.d/10-timeout-abort.conf';
 
 function file(path) {
     return Gio.File.new_for_path(path);
@@ -134,26 +137,13 @@ function legacyRunning(serviceName) {
     }
 }
 
-function knownNativeUnit(serviceName, activeRequired = false) {
-    if (serviceName !== 'syncthing.service')
-        return false;
-    const output = command(['/usr/bin/timeout', '--kill-after=2', '5', '/usr/bin/systemctl',
-        '--user', 'show', serviceName, '--property=LoadState', '--property=FragmentPath',
-        '--property=DropInPaths', '--property=ActiveState'], true);
-    if (output === null)
-        return false;
-    const properties = Object.fromEntries(output.split('\n').map(line => line.split('=')));
-    const states = activeRequired ? ['active'] : ['inactive', 'failed', 'activating'];
-    if (properties.LoadState !== 'loaded' || properties.DropInPaths !== '' ||
-        !states.includes(properties.ActiveState) ||
-        !NATIVE_UNIT_PATHS.includes(properties.FragmentPath))
-        return false;
-    const entry = info(properties.FragmentPath);
+function trustedSystemFile(path, allowedPaths) {
+    const entry = info(path);
     if (!entry || entry.get_is_symlink() || entry.get_file_type() !== Gio.FileType.REGULAR ||
         entry.get_attribute_uint32('unix::uid') !== 0 || (entry.get_attribute_uint32('unix::mode') & 0o022))
         return false;
-    const resolved = command(['/usr/bin/realpath', '-e', '--', properties.FragmentPath], true);
-    if (!NATIVE_UNIT_PATHS.includes(resolved))
+    const resolved = command(['/usr/bin/realpath', '-e', '--', path], true);
+    if (!allowedPaths.includes(resolved))
         return false;
     // Resolve the packaged /lib alias, but never trust user-writable unit ancestors.
     let parent = GLib.path_get_dirname(resolved);
@@ -168,6 +158,24 @@ function knownNativeUnit(serviceName, activeRequired = false) {
         parent = next;
     }
     return true;
+}
+
+function knownNativeUnit(serviceName, activeRequired = false) {
+    if (serviceName !== 'syncthing.service')
+        return false;
+    const output = command(['/usr/bin/timeout', '--kill-after=2', '5', '/usr/bin/systemctl',
+        '--user', 'show', serviceName, '--property=LoadState', '--property=FragmentPath',
+        '--property=DropInPaths', '--property=ActiveState'], true);
+    if (output === null)
+        return false;
+    const properties = Object.fromEntries(output.split('\n').map(line => line.split('=')));
+    const states = activeRequired ? ['active'] : ['inactive', 'failed', 'activating'];
+    if (properties.LoadState !== 'loaded' || !['', VENDOR_DROP_IN].includes(properties.DropInPaths) ||
+        !states.includes(properties.ActiveState) ||
+        !NATIVE_UNIT_PATHS.includes(properties.FragmentPath))
+        return false;
+    return trustedSystemFile(properties.FragmentPath, NATIVE_UNIT_PATHS) &&
+        (properties.DropInPaths === '' || trustedSystemFile(VENDOR_DROP_IN, [VENDOR_DROP_IN]));
 }
 
 function migrationError(code) {

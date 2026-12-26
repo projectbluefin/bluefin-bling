@@ -15,6 +15,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 HELPER = ROOT / "extensions" / "syncthing-toggle" / "service.js"
 GJS = shutil.which("gjs")
+VENDOR_DROP_IN = "/usr/lib/systemd/user/service.d/10-timeout-abort.conf"
 GENERATOR = next((path for path in (
     shutil.which("podman-system-generator"),
     "/usr/lib/systemd/system-generators/podman-system-generator",
@@ -190,6 +191,47 @@ class SyncthingServiceBehavior(unittest.TestCase):
         self.assertTrue(response["restartRequired"])
         self.assertEqual(events.read_text(), "")
         self.assert_native_state_untouched(original, link)
+
+    def test_stopped_native_accepts_only_the_vendor_drop_in(self):
+        # Real unit checks against a fake systemctl; a root-owned system file
+        # stands in for the packaged unit and the vendor drop-in.
+        original, link = self.seed_native_state()
+        fixture = Path(self.temporary.name) / "native-unit"
+        fixture.mkdir()
+        shutil.copyfile(HELPER.parent / "syncthing.container.in", fixture / "syncthing.container.in")
+        system_file = "/usr/lib/os-release"
+        user_file = fixture / "user-owned.conf"
+        user_file.write_text("[Service]\n")
+        systemctl = fixture / "systemctl"
+        helper = fixture / "service.js"
+        refused = "restore the packaged syncthing.service"
+        for name, vendor, drop_ins, accepted in (
+            ("no drop-in", system_file, "", True),
+            ("vendor drop-in", system_file, system_file, True),
+            ("other drop-in", system_file, "/usr/lib/systemd/user/syncthing.service.d/x.conf", False),
+            ("vendor and other", system_file, f"{system_file} {user_file}", False),
+            ("vendor path not root-owned", str(user_file), str(user_file), False),
+        ):
+            with self.subTest(name):
+                systemctl.write_text(
+                    "#!/bin/sh\ncat <<'EOF'\nLoadState=loaded\nActiveState=inactive\nMainPID=0\n"
+                    f"FragmentPath={system_file}\nDropInPaths={drop_ins}\nEOF\n")
+                systemctl.chmod(0o700)
+                source = HELPER.read_text()
+                for old, new in (
+                    ("'/usr/bin/systemctl'", str(systemctl)),
+                    ("'/usr/lib/systemd/user/syncthing.service'", system_file),
+                    (f"'{VENDOR_DROP_IN}'", vendor),
+                ):
+                    self.assertIn(old, source)
+                    source = source.replace(old, json.dumps(new))
+                helper.write_text(source)
+                result = self.invoke(helper=helper, expected_success=accepted)
+                if accepted:
+                    self.assertTrue(result["nativeStartRequired"])
+                else:
+                    self.assertIn(refused, result.stderr)
+                self.assert_native_state_untouched(original, link)
 
     def test_native_inspection_errors_have_fixed_categories_without_private_data(self):
         original, link = self.seed_native_state()
@@ -552,7 +594,7 @@ class SyncthingServiceBehavior(unittest.TestCase):
         properties = dict(line.split("=", 1) for line in status.stdout.splitlines() if "=" in line)
         fragment = properties.get("FragmentPath", "")
         if (status.returncode or properties.get("LoadState") != "loaded" or
-                properties.get("DropInPaths") != "" or
+                properties.get("DropInPaths") not in ("", VENDOR_DROP_IN) or
                 properties.get("ActiveState") not in ("inactive", "failed") or
                 fragment not in ("/usr/lib/systemd/user/syncthing.service", "/lib/systemd/user/syncthing.service")):
             self.skipTest("an inactive, unmodified packaged native unit is required")
