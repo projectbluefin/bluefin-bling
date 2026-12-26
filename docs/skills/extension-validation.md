@@ -58,9 +58,9 @@ The Python runner uses only the standard library — no `pip install`, no
   only that scenario skips; it runs the generator with `--user --dryrun`, not a
   container start.
 - The stopped-native scenario requires a user manager reporting an inactive or
-  failed, loaded packaged `syncthing.service` with no drop-ins at a recognized
-  system-unit path; otherwise that scenario skips. It observes the unit without
-  installing or starting it.
+  failed, loaded packaged `syncthing.service` at a recognized system-unit path,
+  with no drop-ins except Fedora's `service.d/10-timeout-abort.conf`; otherwise
+  that scenario skips. It observes the unit without installing or starting it.
 
 Inspect the verbose run's skip reasons locally. CI installs Node, GJS, XDG
 utilities, Podman (including the Quadlet generator), the helper's absolute-path
