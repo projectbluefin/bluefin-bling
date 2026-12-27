@@ -322,6 +322,16 @@ class SyncthingApiControlTests(unittest.TestCase):
         self.assertTrue(result["after"]["checked"])
         self.assertTrue(result["after"]["running"])
 
+    def test_port_edit_still_finds_the_daemon_after_the_extension_reloads(self):
+        # GNOME reloads the extension at every screen unlock, which drops the
+        # cached credentials while the daemon keeps listening on the old port.
+        result = run_scenario("portChanged", reload=True, listenersAfter=[
+            {"uid": 1000, "port": 8384}])
+        self.assertTrue(result["on"]["checked"])
+        self.assertTrue(result["after"]["running"])
+        self.assertTrue(result["after"]["checked"])
+        self.assertTrue(result["after"]["webGuiSensitive"])
+
     def test_own_listener_works_without_ipv6_and_beside_unrelated_sockets(self):
         result = run_scenario("initial", noIpv6=True, listeners=[
             {"uid": 1000}, {"uid": 1001, "port": 8385}, {"uid": 1001, "state": "01"}])

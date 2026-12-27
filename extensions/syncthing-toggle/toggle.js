@@ -371,7 +371,9 @@ export var ServiceIndicator = GObject.registerClass(
 			// Absent only in a credential file written before the password existed;
 			// the helper adds one before the next start, so polling must not fail here.
 			const guiPassword = values.BLING_GUI_PASSWORD || null
-			const port = this._settings.get_int('port')
+			// The daemon was started with this address. The setting can already hold
+			// an edit that takes effect only when sharing is next turned on.
+			const port = Number(/^(?:http:\/\/)?127\.0\.0\.1:(\d+)$/.exec(values.STGUIADDRESS ?? '')?.[1])
 			if (!key || /\s/.test(key) || (guiPassword !== null && /\s/.test(guiPassword)) ||
 				!Number.isInteger(port) || port < 1 || port > 65535)
 				throw new Error(_('The private file sharing credentials are invalid.'))

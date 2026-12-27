@@ -1053,12 +1053,14 @@ const scenarios = {
         return {on, checked, polled, reconciled, restored};
     },
     // The user edits the port while sharing runs: the daemon and the cached
-    // credentials keep the old one. options.listenersAfter replaces who listens.
+    // credentials keep the old one. options.listenersAfter replaces who listens;
+    // options.reload rebuilds the indicator, as a screen lock or new login does.
     async portChanged(options) {
         const ctx = await build(options);
         await ctx.click(true); const on = snapshot(ctx);
         ctx.port = options.newPort ?? 9000;
         if (options.listenersAfter) options.listeners = options.listenersAfter;
+        if (options.reload) await ctx.login(false);
         if (options.openSharingSettings) {
             ctx.notifications = [];
             await ctx.indicator._toggle.webGuiItem.callback();
