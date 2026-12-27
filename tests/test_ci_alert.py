@@ -151,5 +151,21 @@ class SupersessionLogicTests(unittest.TestCase):
         self.assertNotIn("1002", result)  # the schedule run's id
 
 
+class ReleaseAlertTests(unittest.TestCase):
+    """A failed scheduled release raises an alert that only a person closes."""
+
+    def test_release_is_watched_and_not_auto_closed(self):
+        text = load_workflow()
+        self.assertIn('      - "Release"\n', text)
+        close_step = text.split("- name: Close alert issue once main is green\n", 1)[1]
+        condition = close_step.splitlines()[0]
+        self.assertIn("github.event.workflow_run.name != 'Release'", condition)
+
+    def test_watched_name_matches_release_workflow(self):
+        # workflow_run matches on the workflow's name; a rename would silence alerts.
+        release = WORKFLOW_PATH.with_name("release.yml").read_text()
+        self.assertRegex(release, r"(?m)^name: Release$")
+
+
 if __name__ == "__main__":
     unittest.main()

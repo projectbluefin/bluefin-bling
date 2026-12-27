@@ -1,7 +1,7 @@
 ---
 name: release-and-publishing
 version: "1.0"
-last_updated: "2026-12-15"
+last_updated: "2026-12-27"
 one_line_purpose: Cut calendar-versioned extension releases and pin them from images.
 entry_point: docs/skills/release-and-publishing.md
 category: ci-ops
@@ -83,6 +83,14 @@ When a release is due or tagged, the workflow:
 Never retag or replace an asset on a published release. A wrong release is
 superseded by the next `YY.MM.N` tag; consumers that pinned the old tag keep
 the exact bytes they verified.
+
+## When a scheduled release fails
+
+`.github/workflows/ci-alert.yml` opens (or reopens) an issue titled
+`[CI] Release failed on main` when a scheduled run fails. Close it by hand once
+a release has published: a later green run does not close it, because a run with
+nothing due also succeeds. Failed tag pushes and manual (`workflow_dispatch`)
+runs raise no alert, so watch those runs yourself.
 
 ## Published assets
 
