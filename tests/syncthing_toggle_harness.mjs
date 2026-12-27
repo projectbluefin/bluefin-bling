@@ -494,6 +494,8 @@ async function build(options = {}) {
     const ctx = makeContext(options);
     // Mutable so a scenario can model the user editing service-name mid-session.
     ctx.serviceName = options.serviceName ?? 'syncthing.service';
+    // Mutable so a scenario can model the user editing the port mid-session.
+    ctx.port = options.port ?? 8384;
     // Keyed so extension-owned state outlives a simulated logout (ctx.login).
     ctx.settings = {'start-stop-only': options.startStopOnly ?? false,
         'start-on-login': options.startOnLogin ?? false,
@@ -506,7 +508,7 @@ async function build(options = {}) {
     const extension = {path: '/extension', uuid: 'syncthing-toggle@projectbluefin.io',
         getSettings: () => ({
             get_string: key => key === 'service-name' ? ctx.serviceName : '',
-            get_int: () => options.port ?? 8384,
+            get_int: () => ctx.port,
             get_boolean: key => ctx.settings[key] ?? false,
             set_boolean: (key, value) => { ctx.settings[key] = value; },
         }), openPreferences() { ctx.preferencesOpened = true; }};
@@ -1049,6 +1051,16 @@ const scenarios = {
         ctx.serviceName = 'syncthing.service';
         await ctx.indicator._pollStatusAndPending(); const restored = snapshot(ctx);
         return {on, checked, polled, reconciled, restored};
+    },
+    // The user edits the port while sharing runs: the daemon and the cached
+    // credentials keep the old one. options.listenersAfter replaces who listens.
+    async portChanged(options) {
+        const ctx = await build(options);
+        await ctx.click(true); const on = snapshot(ctx);
+        ctx.port = options.newPort ?? 9000;
+        if (options.listenersAfter) options.listeners = options.listenersAfter;
+        await ctx.indicator.checkStatus();
+        return {on, after: snapshot(ctx)};
     },
     // Metered edges while service-name is rejected: nothing can be paused, so
     // nothing may be recorded for the next unmetered edge to "resume".

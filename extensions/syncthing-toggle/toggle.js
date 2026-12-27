@@ -375,7 +375,7 @@ export var ServiceIndicator = GObject.registerClass(
 			if (!key || /\s/.test(key) || (guiPassword !== null && /\s/.test(guiPassword)) ||
 				!Number.isInteger(port) || port < 1 || port > 65535)
 				throw new Error(_('The private file sharing credentials are invalid.'))
-			this._credentials = { key, guiPassword, url: 'http://127.0.0.1:' + port }
+			this._credentials = { key, guiPassword, port, url: 'http://127.0.0.1:' + port }
 		}
 
 		// Syncthing protects its web page only once a user and password are set;
@@ -457,8 +457,9 @@ export var ServiceIndicator = GObject.registerClass(
 		// restarting, and would then receive the API key or password. Send them
 		// only when every listener on the port belongs to this user. The address
 		// is ignored on purpose: a wildcard or dual-stack socket also answers.
-		async _assertPortOwner(cancellable) {
-			const port = this._settings.get_int('port')
+		// Pass the port the request goes to, not the setting: the user can edit
+		// the setting while the daemon and cached credentials keep the old port.
+		async _assertPortOwner(port, cancellable) {
 			const [ipv4, ipv6] = await Promise.all([
 				loadContentsAsync(Gio.File.new_for_path('/proc/net/tcp'), cancellable),
 				// Absent when IPv6 is disabled.
@@ -486,14 +487,16 @@ export var ServiceIndicator = GObject.registerClass(
 			if (!this._credentials)
 				await this._loadCredentials(cancellable)
 			this._assertCurrent(generation, cancellable)
-			await this._assertPortOwner(cancellable)
+			// Held across the check so a concurrent reload cannot change the target.
+			const credentials = this._credentials
+			await this._assertPortOwner(credentials.port, cancellable)
 			this._assertCurrent(generation, cancellable)
-			const message = Soup.Message.new(method, this._credentials.url + '/rest/' + path)
+			const message = Soup.Message.new(method, credentials.url + '/rest/' + path)
 			const session = verifyLogin ? new Soup.Session({ proxy_resolver: null }) : this._session
 			if (verifyLogin)
 				message.set_flags(Soup.MessageFlags.NO_REDIRECT)
 			else
-				message.get_request_headers().append('X-API-Key', this._credentials.key)
+				message.get_request_headers().append('X-API-Key', credentials.key)
 			if (body !== undefined)
 				message.set_request_body_from_bytes('application/json',
 					GLib.Bytes.new(new TextEncoder().encode(JSON.stringify(body))))

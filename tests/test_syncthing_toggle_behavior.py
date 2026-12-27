@@ -306,6 +306,22 @@ class SyncthingApiControlTests(unittest.TestCase):
         self.assertFalse(result["checked"])
         self.assertNotIn("Another account", result["notifications"][-1]["body"])
 
+    def test_port_edit_does_not_move_the_owner_check_away_from_the_request(self):
+        # Credentials cached for 8384 still go there after the setting changes,
+        # so the user's own listener on the new port must not vouch for it.
+        result = run_scenario("portChanged", listenersAfter=[
+            {"uid": 1001, "port": 8384}, {"uid": 1000, "port": 9000}])
+        self.assertTrue(result["on"]["checked"])
+        self.assertEqual(result["after"]["apiRequests"], result["on"]["apiRequests"])
+        self.assertFalse(result["after"]["checked"])
+
+    def test_port_edit_keeps_a_healthy_daemon_on_the_old_port_running(self):
+        result = run_scenario("portChanged", listenersAfter=[{"uid": 1000, "port": 8384}])
+        self.assertTrue(result["on"]["checked"])
+        self.assertGreater(len(result["after"]["apiRequests"]), len(result["on"]["apiRequests"]))
+        self.assertTrue(result["after"]["checked"])
+        self.assertTrue(result["after"]["running"])
+
     def test_own_listener_works_without_ipv6_and_beside_unrelated_sockets(self):
         result = run_scenario("initial", noIpv6=True, listeners=[
             {"uid": 1000}, {"uid": 1001, "port": 8385}, {"uid": 1001, "state": "01"}])
