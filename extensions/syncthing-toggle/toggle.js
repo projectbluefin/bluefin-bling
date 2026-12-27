@@ -112,6 +112,14 @@ function loadContentsAsync(file, cancellable) {
 	})
 }
 
+// UIDs holding a listening TCP socket on the port, from /proc/net/tcp{,6}.
+function listenerUids(table, port) {
+	const suffix = ':' + port.toString(16).toUpperCase().padStart(4, '0')
+	return table.split('\n').slice(1).map(line => line.trim().split(/\s+/))
+		.filter(fields => fields[3] === '0A' && fields[1].endsWith(suffix))
+		.map(fields => Number(fields[7]))
+}
+
 const ServiceToggle = GObject.registerClass(
 	class ServiceToggle extends QuickMenuToggle {
 		constructor(extensionObject, syncthingIcon, openSharingSettings) {
@@ -367,7 +375,7 @@ export var ServiceIndicator = GObject.registerClass(
 			if (!key || /\s/.test(key) || (guiPassword !== null && /\s/.test(guiPassword)) ||
 				!Number.isInteger(port) || port < 1 || port > 65535)
 				throw new Error(_('The private file sharing credentials are invalid.'))
-			this._credentials = { key, guiPassword, url: 'http://127.0.0.1:' + port }
+			this._credentials = { key, guiPassword, port, url: 'http://127.0.0.1:' + port }
 		}
 
 		// Syncthing protects its web page only once a user and password are set;
@@ -445,6 +453,33 @@ export var ServiceIndicator = GObject.registerClass(
 			}
 		}
 
+		// Any local account can listen on the port while the daemon is down or
+		// restarting, and would then receive the API key or password. Send them
+		// only when every listener on the port belongs to this user. The address
+		// is ignored on purpose: a wildcard or dual-stack socket also answers.
+		// Pass the port the request goes to, not the setting: the user can edit
+		// the setting while the daemon and cached credentials keep the old port.
+		async _assertPortOwner(port, cancellable) {
+			const [ipv4, ipv6] = await Promise.all([
+				loadContentsAsync(Gio.File.new_for_path('/proc/net/tcp'), cancellable),
+				// Absent when IPv6 is disabled.
+				loadContentsAsync(Gio.File.new_for_path('/proc/net/tcp6'), cancellable).catch(() => ''),
+			])
+			const uids = [...listenerUids(ipv4, port), ...listenerUids(ipv6, port)]
+			if (!uids.length) {
+				const error = new Error(_('Unable to reach the local file sharing API.'))
+				error.transient = true
+				throw error
+			}
+			const own = new Gio.Credentials().get_unix_user()
+			if (uids.some(uid => uid !== own)) {
+				const message = _('Another account on this computer is using the file sharing port. Choose a different port in Extension Settings.')
+				const error = new Error(message)
+				error.userMessage = message
+				throw error
+			}
+		}
+
 		async _api(method, path, cancellable, body = undefined, verifyLogin = false) {
 			const generation = this._generation
 			if (this._destroyed || cancellable.is_cancelled())
@@ -452,12 +487,16 @@ export var ServiceIndicator = GObject.registerClass(
 			if (!this._credentials)
 				await this._loadCredentials(cancellable)
 			this._assertCurrent(generation, cancellable)
-			const message = Soup.Message.new(method, this._credentials.url + '/rest/' + path)
+			// Held across the check so a concurrent reload cannot change the target.
+			const credentials = this._credentials
+			await this._assertPortOwner(credentials.port, cancellable)
+			this._assertCurrent(generation, cancellable)
+			const message = Soup.Message.new(method, credentials.url + '/rest/' + path)
 			const session = verifyLogin ? new Soup.Session({ proxy_resolver: null }) : this._session
 			if (verifyLogin)
 				message.set_flags(Soup.MessageFlags.NO_REDIRECT)
 			else
-				message.get_request_headers().append('X-API-Key', this._credentials.key)
+				message.get_request_headers().append('X-API-Key', credentials.key)
 			if (body !== undefined)
 				message.set_request_body_from_bytes('application/json',
 					GLib.Bytes.new(new TextEncoder().encode(JSON.stringify(body))))

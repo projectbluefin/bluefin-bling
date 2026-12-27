@@ -58,6 +58,23 @@ class Toggle {
     }
 }
 
+const OWN_UID = 1000;
+
+// Rows copied from the kernel's format. `listeners` overrides who listens on
+// which port; the default is the user's own daemon on the configured port.
+function procNetTcp(path, options) {
+    const v6 = path.endsWith('6');
+    const listeners = options.listeners ?? [{uid: OWN_UID}];
+    const rows = listeners.filter(row => Boolean(row.v6) === v6).map((row, index) => {
+        const port = (row.port ?? options.port ?? 8384).toString(16).toUpperCase().padStart(4, '0');
+        const zero = v6 ? '0'.repeat(32) : '00000000';
+        const address = v6 ? zero : '0100007F';
+        return `   ${index}: ${address}:${port} ${zero}:0000 ${row.state ?? '0A'} 00000000:00000000 ` +
+            `00:00000000 00000000 ${String(row.uid).padStart(5)}        0 1203002328 2 0000000000000000 100 0 0 10 0`;
+    });
+    return ['  sl  local_address rem_address   st tx_queue rx_queue tr tm->when retrnsmt   uid  timeout inode', ...rows, ''].join('\n');
+}
+
 function makeContext(options) {
     const folders = options.folders ?? [
         {id: 'documents', label: 'Documents', path: '/home/test/Documentos', paused: false},
@@ -406,8 +423,15 @@ function makeContext(options) {
             Cancellable, Subprocess: {new: argv => new Subprocess(argv)},
             SubprocessFlags: {STDOUT_PIPE: 1, STDERR_SILENCE: 2},
             icon_new_for_string: value => value,
+            Credentials: class { get_unix_user() { return OWN_UID; } },
             File: {new_for_path: path => ({
                 load_contents_async(cancellable, callback) {
+                    if (path.startsWith('/proc/net/tcp')) {
+                        // Not recorded in ctx.events: this is a local check, not a daemon request.
+                        setImmediate(() => callback(this, path.endsWith('6') && options.noIpv6
+                            ? {error: new Error('No such file')} : {text: procNetTcp(path, options)}));
+                        return;
+                    }
                     ctx.schedule('file:credentials', cancellable, result => callback(this, result), () => {
                         if (options.envUnreadable || !ctx.managedPrepared || !path.endsWith('/container.env'))
                             throw new Error('File unavailable');
@@ -470,6 +494,8 @@ async function build(options = {}) {
     const ctx = makeContext(options);
     // Mutable so a scenario can model the user editing service-name mid-session.
     ctx.serviceName = options.serviceName ?? 'syncthing.service';
+    // Mutable so a scenario can model the user editing the port mid-session.
+    ctx.port = options.port ?? 8384;
     // Keyed so extension-owned state outlives a simulated logout (ctx.login).
     ctx.settings = {'start-stop-only': options.startStopOnly ?? false,
         'start-on-login': options.startOnLogin ?? false,
@@ -482,7 +508,7 @@ async function build(options = {}) {
     const extension = {path: '/extension', uuid: 'syncthing-toggle@projectbluefin.io',
         getSettings: () => ({
             get_string: key => key === 'service-name' ? ctx.serviceName : '',
-            get_int: () => options.port ?? 8384,
+            get_int: () => ctx.port,
             get_boolean: key => ctx.settings[key] ?? false,
             set_boolean: (key, value) => { ctx.settings[key] = value; },
         }), openPreferences() { ctx.preferencesOpened = true; }};
@@ -1025,6 +1051,16 @@ const scenarios = {
         ctx.serviceName = 'syncthing.service';
         await ctx.indicator._pollStatusAndPending(); const restored = snapshot(ctx);
         return {on, checked, polled, reconciled, restored};
+    },
+    // The user edits the port while sharing runs: the daemon and the cached
+    // credentials keep the old one. options.listenersAfter replaces who listens.
+    async portChanged(options) {
+        const ctx = await build(options);
+        await ctx.click(true); const on = snapshot(ctx);
+        ctx.port = options.newPort ?? 9000;
+        if (options.listenersAfter) options.listeners = options.listenersAfter;
+        await ctx.indicator.checkStatus();
+        return {on, after: snapshot(ctx)};
     },
     // Metered edges while service-name is rejected: nothing can be paused, so
     // nothing may be recorded for the next unmetered edge to "resume".

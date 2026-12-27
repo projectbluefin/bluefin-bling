@@ -283,6 +283,51 @@ class SyncthingApiControlTests(unittest.TestCase):
         self.assertEqual(len(result["notifications"]), 1)
         self.assertFalse(result["secretLeaked"])
 
+    def test_credentials_are_never_sent_to_another_accounts_listener(self):
+        other = 1001
+        for listeners in (
+            [{"uid": other}],
+            [{"uid": other, "v6": True}],
+            [{"uid": 1000}, {"uid": other, "v6": True}],
+        ):
+            with self.subTest(listeners=listeners):
+                result = run_scenario("initial", listeners=listeners)
+                self.assertEqual(result["apiRequests"], [])
+                self.assertFalse(result["checked"])
+                self.assertFalse(result["running"])
+                self.assertIn("Another account", result["notifications"][-1]["body"])
+                self.assertFalse(result["secretLeaked"])
+
+    def test_missing_listener_is_retried_without_sending_credentials(self):
+        # A connected socket (01) is not a listener, and another port is unrelated.
+        result = run_scenario("initial", listeners=[
+            {"uid": 1000, "state": "01"}, {"uid": 1001, "port": 8385}])
+        self.assertEqual(result["apiRequests"], [])
+        self.assertFalse(result["checked"])
+        self.assertNotIn("Another account", result["notifications"][-1]["body"])
+
+    def test_port_edit_does_not_move_the_owner_check_away_from_the_request(self):
+        # Credentials cached for 8384 still go there after the setting changes,
+        # so the user's own listener on the new port must not vouch for it.
+        result = run_scenario("portChanged", listenersAfter=[
+            {"uid": 1001, "port": 8384}, {"uid": 1000, "port": 9000}])
+        self.assertTrue(result["on"]["checked"])
+        self.assertEqual(result["after"]["apiRequests"], result["on"]["apiRequests"])
+        self.assertFalse(result["after"]["checked"])
+
+    def test_port_edit_keeps_a_healthy_daemon_on_the_old_port_running(self):
+        result = run_scenario("portChanged", listenersAfter=[{"uid": 1000, "port": 8384}])
+        self.assertTrue(result["on"]["checked"])
+        self.assertGreater(len(result["after"]["apiRequests"]), len(result["on"]["apiRequests"]))
+        self.assertTrue(result["after"]["checked"])
+        self.assertTrue(result["after"]["running"])
+
+    def test_own_listener_works_without_ipv6_and_beside_unrelated_sockets(self):
+        result = run_scenario("initial", noIpv6=True, listeners=[
+            {"uid": 1000}, {"uid": 1001, "port": 8385}, {"uid": 1001, "state": "01"}])
+        self.assertTrue(result["checked"])
+        self.assertTrue(result["authenticated"])
+
     def test_failed_replacement_or_provisioning_preserves_the_preexisting_active_service(self):
         failures = [
             ({"fail": "systemctl:restart"}, False, False),
