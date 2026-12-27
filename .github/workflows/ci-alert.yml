@@ -5,6 +5,7 @@ on:
   workflow_run: # zizmor: ignore[dangerous-triggers]
     workflows:
       - "ci"
+      - "Release"
     types: [completed]
 
 permissions:
@@ -133,8 +134,10 @@ jobs:
           "
           fi
 
+      # A Release run with nothing due also succeeds, so it proves nothing was fixed;
+      # Release alerts are closed by hand.
       - name: Close alert issue once main is green
-        if: github.event.workflow_run.conclusion == 'success' && steps.find.outputs.issue_number != ''
+        if: github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.name != 'Release' && steps.find.outputs.issue_number != ''
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           EXISTING: ${{ steps.find.outputs.issue_number }}
