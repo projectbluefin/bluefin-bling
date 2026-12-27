@@ -45,6 +45,8 @@ Syncthing's web UI.
 The managed GUI/API endpoint is HTTP on `127.0.0.1`, with REST requests
 authenticated by `X-API-Key`. Loopback is reachable by other local users; API-key
 authentication does not configure or replace GUI username/password protection.
+The toggle sends its credentials only when the port's listeners belong to the
+current user; it cannot tell apart two processes of that same user.
 State is private (`0700`), and helper-managed credential, metadata and Quadlet
 files are `0600`. These permissions do not protect credentials from the same UID
 or root. Preserve credentials and engine-owned identity/configuration during

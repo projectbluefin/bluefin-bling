@@ -112,6 +112,14 @@ function loadContentsAsync(file, cancellable) {
 	})
 }
 
+// UIDs holding a listening TCP socket on the port, from /proc/net/tcp{,6}.
+function listenerUids(table, port) {
+	const suffix = ':' + port.toString(16).toUpperCase().padStart(4, '0')
+	return table.split('\n').slice(1).map(line => line.trim().split(/\s+/))
+		.filter(fields => fields[3] === '0A' && fields[1].endsWith(suffix))
+		.map(fields => Number(fields[7]))
+}
+
 const ServiceToggle = GObject.registerClass(
 	class ServiceToggle extends QuickMenuToggle {
 		constructor(extensionObject, syncthingIcon, openSharingSettings) {
@@ -445,12 +453,40 @@ export var ServiceIndicator = GObject.registerClass(
 			}
 		}
 
+		// Any local account can listen on the port while the daemon is down or
+		// restarting, and would then receive the API key or password. Send them
+		// only when every listener on the port belongs to this user. The address
+		// is ignored on purpose: a wildcard or dual-stack socket also answers.
+		async _assertPortOwner(cancellable) {
+			const port = this._settings.get_int('port')
+			const [ipv4, ipv6] = await Promise.all([
+				loadContentsAsync(Gio.File.new_for_path('/proc/net/tcp'), cancellable),
+				// Absent when IPv6 is disabled.
+				loadContentsAsync(Gio.File.new_for_path('/proc/net/tcp6'), cancellable).catch(() => ''),
+			])
+			const uids = [...listenerUids(ipv4, port), ...listenerUids(ipv6, port)]
+			if (!uids.length) {
+				const error = new Error(_('Unable to reach the local file sharing API.'))
+				error.transient = true
+				throw error
+			}
+			const own = new Gio.Credentials().get_unix_user()
+			if (uids.some(uid => uid !== own)) {
+				const message = _('Another account on this computer is using the file sharing port. Choose a different port in Extension Settings.')
+				const error = new Error(message)
+				error.userMessage = message
+				throw error
+			}
+		}
+
 		async _api(method, path, cancellable, body = undefined, verifyLogin = false) {
 			const generation = this._generation
 			if (this._destroyed || cancellable.is_cancelled())
 				throw new Error('Operation cancelled')
 			if (!this._credentials)
 				await this._loadCredentials(cancellable)
+			this._assertCurrent(generation, cancellable)
+			await this._assertPortOwner(cancellable)
 			this._assertCurrent(generation, cancellable)
 			const message = Soup.Message.new(method, this._credentials.url + '/rest/' + path)
 			const session = verifyLogin ? new Soup.Session({ proxy_resolver: null }) : this._session
