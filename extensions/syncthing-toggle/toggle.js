@@ -375,7 +375,8 @@ export var ServiceIndicator = GObject.registerClass(
 			if (!key || /\s/.test(key) || (guiPassword !== null && /\s/.test(guiPassword)) ||
 				!Number.isInteger(port) || port < 1 || port > 65535)
 				throw new Error(_('The private file sharing credentials are invalid.'))
-			this._credentials = { key, guiPassword, port, url: 'http://127.0.0.1:' + port }
+			if (envFile !== undefined || !this._credentials)
+				this._credentials = { key, guiPassword, port, url: 'http://127.0.0.1:' + port }
 		}
 
 		// Syncthing protects its web page only once a user and password are set;
@@ -413,11 +414,14 @@ export var ServiceIndicator = GObject.registerClass(
 			this._sharingSettingsCancellable?.cancel()
 			const cancellable = this._newCancellable()
 			this._sharingSettingsCancellable = cancellable
-			const url = 'http://127.0.0.1:' + this._settings.get_int('port')
+			let url = 'http://127.0.0.1:' + this._settings.get_int('port')
 			try {
 				if (!this._credentials)
 					await this._loadCredentials(cancellable)
 				this._assertCurrent(generation, cancellable)
+				// Open the same listener the API and password check verified,
+				// not a live port edit that has not restarted the daemon yet.
+				url = this._credentials.url
 				const password = this._credentials.guiPassword
 				if (password) {
 					const gui = await this._api('GET', 'config/gui', cancellable)

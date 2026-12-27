@@ -1059,7 +1059,12 @@ const scenarios = {
         await ctx.click(true); const on = snapshot(ctx);
         ctx.port = options.newPort ?? 9000;
         if (options.listenersAfter) options.listeners = options.listenersAfter;
-        await ctx.indicator.checkStatus();
+        if (options.openSharingSettings) {
+            ctx.notifications = [];
+            await ctx.indicator._toggle.webGuiItem.callback();
+        } else {
+            await ctx.indicator.checkStatus();
+        }
         return {on, after: snapshot(ctx)};
     },
     // Metered edges while service-name is rejected: nothing can be paused, so

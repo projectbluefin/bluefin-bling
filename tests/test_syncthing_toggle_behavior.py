@@ -1006,6 +1006,38 @@ class WebPageLoginTests(unittest.TestCase):
         self.assertEqual(result["cancellationHandlers"], 0)
         self.assertEqual(result["timerCount"], 1)
 
+    def test_sharing_settings_after_port_edit_opens_the_verified_listener(self):
+        # Sharing is running on 8384 when the user edits the setting to 9000 and
+        # another account listens on 9000: open the verified 8384 URL, never 9000.
+        result = run_scenario("portChanged", openSharingSettings=True, listenersAfter=[
+            {"uid": 1000, "port": 8384}, {"uid": 1001, "port": 9000}])
+        after = result["after"]
+        self.assertEqual(after["launchedUrl"], "http://127.0.0.1:8384")
+        self.assertTrue(after["clipboardHasPassword"])
+        self.assertEqual(after["clipboardWrites"], 1)
+        self.assertEqual(after["browserLaunches"], 1)
+        self.assertEqual(len(after["notifications"]), 1)
+        self.assertFalse(after["secretLeaked"])
+
+    def test_sharing_settings_after_port_edit_does_not_copy_when_cached_port_belongs_to_another_account(self):
+        result = run_scenario("portChanged", openSharingSettings=True, listenersAfter=[
+            {"uid": 1001, "port": 8384}, {"uid": 1000, "port": 9000}])
+        after = result["after"]
+        self.assertEqual(after["launchedUrl"], "http://127.0.0.1:8384")
+        self.assertFalse(after["clipboardHasPassword"])
+        self.assertEqual(after["clipboardWrites"], 0)
+        self.assertEqual(after["notifications"], [])
+        self.assertEqual(after["apiRequests"], result["on"]["apiRequests"])
+        self.assertFalse(after["secretLeaked"])
+
+    def test_sharing_settings_falls_back_to_port_setting_when_credentials_cannot_be_loaded(self):
+        result = run_scenario("sharingSettings", envUnreadable=True, port=9000)
+        self.assertEqual(result["launchedUrl"], "http://127.0.0.1:9000")
+        self.assertFalse(result["clipboardHasPassword"])
+        self.assertEqual(result["clipboardWrites"], 0)
+        self.assertEqual(result["notifications"], [])
+        self.assertFalse(result["secretLeaked"])
+
 
 @unittest.skipIf(NODE is None, "node is not installed")
 class MeteredRequestAcrossSessionsTests(unittest.TestCase):
