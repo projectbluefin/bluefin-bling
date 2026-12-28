@@ -12,7 +12,9 @@ import json
 import os
 import shutil
 import subprocess
+import tempfile
 import unittest
+from pathlib import Path
 
 from extension_manifest import REPO_ROOT
 
@@ -161,6 +163,78 @@ class TestCompassLogic(unittest.TestCase):
         self.assertEqual(
             result["appended"], "xterm -e podman exec -it abc123 /bin/sh"
         )
+
+    def run_launch_script(self, script, installed):
+        """Run a wrapper with only `installed` on PATH; return (result, argv)."""
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            log = root / "argv"
+            bin_dir = root / "bin"
+            bin_dir.mkdir()
+            (bin_dir / "rm").symlink_to(shutil.which("rm"))
+            record = f"printf '%s\\n' \"${{0##*/}}\" \"$@\" > '{log}'"
+            stubs = {name: record for name in installed}
+            stubs["setsid"] = 'shift\n"$@"'
+            if "flatpak" in stubs:
+                stubs["flatpak"] = f'[ "$1" = info ] || {record}'
+            for name, body in stubs.items():
+                stub = bin_dir / name
+                stub.write_text(f"#!/bin/sh\n{body}\n", encoding="utf-8")
+                stub.chmod(0o755)
+            wrapper = root / "open.sh"
+            wrapper.write_text(script, encoding="utf-8")
+            result = subprocess.run(
+                ["/bin/sh", str(wrapper)],
+                env={"PATH": str(bin_dir)},
+                input="\n",
+                capture_output=True,
+                text=True,
+                timeout=30,
+            )
+            self.assertFalse(wrapper.exists(), "the wrapper must delete itself")
+            argv = log.read_text(encoding="utf-8").splitlines() if log.exists() else None
+            return result, argv
+
+    def test_installed_terminal_is_launched_with_the_container_command(self):
+        scripts = run_scenario("launch-script")
+        command = ["podman", "exec", "-it", "a b", "/bin/sh"]
+        result, argv = self.run_launch_script(scripts["kitty"], ["kitty"])
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(argv, ["kitty", *command])
+        _, argv = self.run_launch_script(scripts["ghostty"], ["ghostty", "flatpak"])
+        self.assertEqual(argv, ["ghostty", "-e", *command])
+
+    def test_ghostty_falls_back_to_the_flatpak(self):
+        script = run_scenario("launch-script")["ghostty"]
+        result, argv = self.run_launch_script(script, ["flatpak"])
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(
+            argv,
+            ["flatpak", "run", "com.mitchellh.ghostty", "-e",
+             "podman", "exec", "-it", "a b", "/bin/sh"],
+        )
+
+    def test_missing_terminal_is_reported_instead_of_ignored(self):
+        scripts = run_scenario("launch-script")
+        for name in ("ghostty", "kitty"):
+            with self.subTest(terminal=name):
+                result, argv = self.run_launch_script(scripts[name], [])
+                self.assertEqual(result.returncode, 1)
+                self.assertIn(f"{name} is not installed", result.stdout)
+                self.assertIsNone(argv)
+
+    def test_quoted_custom_terminal_is_not_checked(self):
+        script = run_scenario("launch-script")["quoted"]
+        self.assertNotIn("command -v", script)
+        self.assertIn("setsid -f '/opt/my term/run' 'podman'", script)
+
+    def test_terminal_launcher_writes_the_checked_wrapper(self):
+        # terminal.ts imports the engine API, so the harness cannot load it.
+        source = (
+            REPO_ROOT / "compass-extensions" / "container-terminal" / "src"
+            / "terminal.ts"
+        ).read_text(encoding="utf-8")
+        self.assertIn("writeFile(scriptPath, launchScript(full)", source)
 
 
 if __name__ == "__main__":

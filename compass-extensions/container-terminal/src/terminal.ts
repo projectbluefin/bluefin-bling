@@ -5,6 +5,7 @@ import { environment, runInTerminal } from "@vicinae/api";
 import type { Container } from "./discovery.js";
 import {
 	expandTemplate,
+	launchScript,
 	shellCommandFor,
 	terminalTemplate,
 	type TerminalPrefs,
@@ -32,11 +33,7 @@ export async function launchInTerminal(
 
 	// Detach the chosen terminal so the helper window closes immediately, and
 	// remove the wrapper so launches do not accumulate files in supportPath.
-	await writeFile(
-		scriptPath,
-		`#!/bin/sh\nrm -f "$0"\nsetsid -f ${full} >/dev/null 2>&1\n`,
-		{ mode: 0o700 },
-	);
+	await writeFile(scriptPath, launchScript(full), { mode: 0o700 });
 
 	// A failure here means the engine could not start the temporary terminal;
 	// it rejects so the caller can show a failure toast instead of a success.
