@@ -5,6 +5,7 @@ import {
 	packageUrl,
 	parseIndex,
 	searchIndex,
+	shareInFlight,
 } from "../compass-extensions/brew-search/src/brew.ts";
 import {
 	buildDiscoveryScript,
@@ -55,6 +56,22 @@ const scenarios = {
 				includeStopped: true,
 			}),
 		};
+	},
+
+	async "brew-index-overlap"() {
+		let started = 0;
+		const finish = [];
+		const load = shareInFlight(() => {
+			started += 1;
+			return new Promise((resolve, reject) => finish.push({ resolve, reject }));
+		});
+		const overlapping = [load(), load()];
+		const startedWhileLoading = started;
+		finish[0].reject(new Error("offline"));
+		const failed = (await Promise.allSettled(overlapping)).map((r) => r.status);
+		const retry = load();
+		finish[1]?.resolve("index");
+		return { startedWhileLoading, failed, retried: await retry, started };
 	},
 
 	"stopped-container"() {

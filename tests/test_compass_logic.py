@@ -116,6 +116,23 @@ class TestCompassLogic(unittest.TestCase):
             ],
         )
 
+    def test_overlapping_searches_share_one_index_download(self):
+        result = run_scenario("brew-index-overlap")
+        self.assertEqual(result["startedWhileLoading"], 1)
+        # A failed download reaches every waiting search and is not kept.
+        self.assertEqual(result["failed"], ["rejected", "rejected"])
+        self.assertEqual(result["retried"], "index")
+        self.assertEqual(result["started"], 2)
+
+    def test_index_loader_joins_a_running_download(self):
+        # index.ts imports the engine API, so the harness cannot load it.
+        source = (
+            REPO_ROOT / "compass-extensions" / "brew-search" / "src" / "index.ts"
+        ).read_text(encoding="utf-8")
+        self.assertIn(
+            "export const loadPackageIndex = shareInFlight(", source
+        )
+
     def test_install_and_page_links_distinguish_casks_from_formulae(self):
         result = run_scenario("brew-search-mixed")
         self.assertEqual(result["formulaInstall"], ["install", "ripgrep"])

@@ -1,5 +1,5 @@
 import { Cache } from "@vicinae/api";
-import { parseIndex, type PackageIndex } from "./brew.js";
+import { parseIndex, shareInFlight, type PackageIndex } from "./brew.js";
 
 const CACHE_KEY = "formulae.brew.sh-v1";
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -21,8 +21,14 @@ async function fetchJson(url: string): Promise<unknown> {
 	return response.json();
 }
 
-/** Load the formulae/cask index, refreshing it at most once a day. */
-export async function loadPackageIndex(): Promise<PackageIndex> {
+/**
+ * Load the formulae/cask index, refreshing it at most once a day. Every pause
+ * in typing asks for the index, so searches made while the first download is
+ * still running must join it: a second one would hold two JSON trees at once.
+ */
+export const loadPackageIndex = shareInFlight(readOrFetchIndex);
+
+async function readOrFetchIndex(): Promise<PackageIndex> {
 	const cached = cache.get(CACHE_KEY);
 	if (cached) {
 		try {

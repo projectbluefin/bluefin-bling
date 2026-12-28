@@ -86,6 +86,20 @@ export function searchIndex(
 	return results.sort((a, b) => rank(a) - rank(b)).slice(0, MAX_RESULTS);
 }
 
+/**
+ * Let callers that overlap share one run of `load`. A finished run is
+ * forgotten, so a failed one is retried by the next call.
+ */
+export function shareInFlight<T>(load: () => Promise<T>): () => Promise<T> {
+	let pending: Promise<T> | null = null;
+	return () => {
+		pending ??= load().finally(() => {
+			pending = null;
+		});
+		return pending;
+	};
+}
+
 /** Install argv for a searched package. Never interpolates a shell string. */
 export function installArgs(pkg: BrewPackage): string[] {
 	return pkg.kind === "cask"
