@@ -14,6 +14,7 @@ import {
 } from "../compass-extensions/container-terminal/src/discovery.ts";
 import {
 	expandTemplate,
+	launchScript,
 	shellCommandFor,
 	terminalTemplate,
 } from "../compass-extensions/container-terminal/src/shell.ts";
@@ -176,6 +177,14 @@ const scenarios = {
 				customTerminalTemplate: "kitty {command}",
 			}),
 			appended: expandTemplate("xterm -e", "podman exec -it abc123 /bin/sh"),
+		};
+	},
+
+	"launch-script"() {
+		return {
+			ghostty: launchScript("ghostty -e 'podman' exec -it 'a b' '/bin/sh'"),
+			kitty: launchScript("kitty 'podman' exec -it 'a b' '/bin/sh'"),
+			quoted: launchScript("'/opt/my term/run' 'podman'"),
 		};
 	},
 

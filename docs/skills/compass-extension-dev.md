@@ -148,9 +148,12 @@ expecting a local extension to gain permissions; use `runInTerminal` instead.
   written into a wrapper script and handed to `runInTerminal`. The script must
   delete itself (`rm -f "$0"`) and detach the chosen terminal with `setsid -f`;
   plain `exec` only replaces the shell inside the helper terminal window and
-  leaves an extra blank window behind. A compound command (for example
-  `start && exec`) must itself be quoted as one argument, otherwise the outer
-  shell splits on `&&`. Never build a command string from unquoted container or
+  leaves an extra blank window behind. `setsid -f` also succeeds when the
+  program is missing, so `launchScript` looks it up first and reports it.
+  Ghostty may exist only as a Flatpak, with no `ghostty` command on the host;
+  that choice falls back to `flatpak run com.mitchellh.ghostty`. A compound
+  command (for example `start && exec`) must itself be quoted as one argument,
+  otherwise the outer shell splits on `&&`. Never build a command string from unquoted container or
   package names.
 - **Install commands go through `runInTerminal`,** so the user sees progress
   and can interact with prompts. The install argv is an array; no shell string
