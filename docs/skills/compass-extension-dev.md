@@ -164,6 +164,9 @@ expecting a local extension to gain permissions; use `runInTerminal` instead.
   `docker ps` list running containers only, so dropping the `status=running`
   filter is not enough; pass `--all`. `distrobox list` always includes stopped
   boxes.
+- **Share one index load between searches.** The first download outlasts the
+  typing delay, so each pause in typing would start another one and hold several
+  full JSON trees in the worker at once. `shareInFlight` makes them join it.
 - **Rank before capping a result list.** The Homebrew index is alphabetical and
   common words match hundreds of descriptions. `searchIndex` puts name matches
   first, because a cap applied in index order hid `git` from a search for `git`.
