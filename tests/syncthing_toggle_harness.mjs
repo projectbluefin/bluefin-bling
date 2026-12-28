@@ -177,7 +177,7 @@ function makeContext(options) {
                 const request = JSON.parse(argv[3]);
                 this.key = request.action === 'prepare' && ctx.nativeStarts > 0 && !ctx.legacyCaptured
                     ? 'helper:prepare-native' : 'helper:' + request.action;
-                ctx.commands.push({binary: 'gjs', action: request.action, enabled: request.enabled});
+                ctx.commands.push({binary: 'gjs', action: request.action, enabled: request.enabled, port: request.port});
                 this.run = () => {
                     if (options.fail === this.key) { this.success = false; return {stdout: ''}; }
                     if (request.action === (options.helperErrorAction ?? 'prepare') &&
@@ -1068,6 +1068,17 @@ const scenarios = {
             await ctx.indicator.checkStatus();
         }
         return {on, after: snapshot(ctx)};
+    },
+    // The user edits the port while sharing is still turning on.
+    async portChangedDuringStart(options) {
+        const ctx = await build(options);
+        ctx.holds.add('helper:prepare');
+        const starting = ctx.click(true);
+        await ctx.waitHeld('helper:prepare');
+        ctx.port = options.newPort ?? 9000;
+        ctx.release('helper:prepare');
+        await starting;
+        return snapshot(ctx);
     },
     // Metered edges while service-name is rejected: nothing can be paused, so
     // nothing may be recorded for the next unmetered edge to "resume".

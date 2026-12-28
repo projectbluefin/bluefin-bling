@@ -322,6 +322,12 @@ class SyncthingApiControlTests(unittest.TestCase):
         self.assertTrue(result["after"]["checked"])
         self.assertTrue(result["after"]["running"])
 
+    def test_port_edit_during_start_uses_one_port_for_the_whole_start(self):
+        result = run_scenario("portChangedDuringStart")
+        self.assertTrue(result["checked"])
+        ports = {command["port"] for command in result["commands"] if command["binary"] == "gjs"}
+        self.assertEqual(ports, {8384})
+
     def test_port_edit_still_finds_the_daemon_after_the_extension_reloads(self):
         # GNOME reloads the extension at every screen unlock, which drops the
         # cached credentials while the daemon keeps listening on the old port.
