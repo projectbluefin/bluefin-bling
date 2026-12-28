@@ -300,9 +300,9 @@ export var ServiceIndicator = GObject.registerClass(
 				cancellable, false, seconds)
 		}
 
-		async _helper(action, serviceName, cancellable, enabled = undefined, waitForNative = false) {
+		async _helper(action, serviceName, port, cancellable, enabled = undefined, waitForNative = false) {
 			const generation = this._generation
-			const request = { action, serviceName, port: this._settings.get_int('port') }
+			const request = { action, serviceName, port }
 			if (enabled !== undefined)
 				request.enabled = enabled
 			if (waitForNative)
@@ -341,8 +341,8 @@ export var ServiceIndicator = GObject.registerClass(
 			return result
 		}
 
-		async _ensureImage(serviceName, cancellable) {
-			const { image } = await this._helper('image', serviceName, cancellable)
+		async _ensureImage(serviceName, port, cancellable) {
+			const { image } = await this._helper('image', serviceName, port, cancellable)
 			try {
 				// Own Podman directly: killing a synchronous helper would leave its
 				// long-running pull behind after disable() or a newer request.
@@ -620,7 +620,7 @@ export var ServiceIndicator = GObject.registerClass(
 			throw failure
 		}
 
-		async _waitForNativePreparation(serviceName, generation, cancellable, waitForNative) {
+		async _waitForNativePreparation(serviceName, port, generation, cancellable, waitForNative) {
 			const deadline = GLib.get_monotonic_time() + readinessSeconds * 1000000
 			const scope = this._scope(cancellable, readinessSeconds * 1000)
 			try {
@@ -629,7 +629,7 @@ export var ServiceIndicator = GObject.registerClass(
 					const state = await this._readServiceState(serviceName, scope.cancellable)
 					this._assertCurrent(generation, scope.cancellable)
 					if (state === 'active') {
-						const prepared = await this._helper('prepare', serviceName, scope.cancellable,
+						const prepared = await this._helper('prepare', serviceName, port, scope.cancellable,
 							undefined, waitForNative)
 						this._assertCurrent(generation, scope.cancellable)
 						if (!prepared.nativeStartRequired)
@@ -723,6 +723,8 @@ export var ServiceIndicator = GObject.registerClass(
 		async _transitionTo(request, cancellable) {
 			const { active, generation } = request
 			const serviceName = this._validatedServiceName()
+			// Read once: an edit made during the transition applies to the next one.
+			const port = this._settings.get_int('port')
 			const previouslyActive = this._observedActive
 			let previouslyRunning = false
 			let activationAttempted = false
@@ -737,15 +739,15 @@ export var ServiceIndicator = GObject.registerClass(
 				if (active) {
 					previouslyRunning = await this._readUnitState(serviceName, cancellable)
 					this._assertCurrent(generation, cancellable)
-					await this._ensureImage(serviceName, cancellable)
+					await this._ensureImage(serviceName, port, cancellable)
 					this._assertCurrent(generation, cancellable)
-					let prepared = await this._helper('prepare', serviceName, cancellable)
+					let prepared = await this._helper('prepare', serviceName, port, cancellable)
 					this._assertCurrent(generation, cancellable)
 					if (prepared.nativeStartRequired) {
 						nativeStartAttempted = true
 						await this._runSystemctl('start', serviceName, cancellable)
 						this._assertCurrent(generation, cancellable)
-						prepared = await this._waitForNativePreparation(serviceName, generation, cancellable,
+						prepared = await this._waitForNativePreparation(serviceName, port, generation, cancellable,
 							!previouslyRunning)
 						this._assertCurrent(generation, cancellable)
 					}
@@ -770,7 +772,7 @@ export var ServiceIndicator = GObject.registerClass(
 					this._assertCurrent(generation, cancellable)
 					await this._health(cancellable)
 					this._assertCurrent(generation, cancellable)
-					await this._helper('provisioned', serviceName, cancellable)
+					await this._helper('provisioned', serviceName, port, cancellable)
 					this._assertCurrent(generation, cancellable)
 					initialized = true
 				} else {
@@ -790,7 +792,7 @@ export var ServiceIndicator = GObject.registerClass(
 				// path.
 				if (request.persist && this._shouldPersistLoginChoice()) {
 					const autostart = active || this._settings.get_boolean('start-on-login')
-					await this._helper('autostart', serviceName, cancellable, autostart)
+					await this._helper('autostart', serviceName, port, cancellable, autostart)
 					this._assertCurrent(generation, cancellable)
 					await this._runSystemctl('daemon-reload', null, cancellable)
 					this._assertCurrent(generation, cancellable)
