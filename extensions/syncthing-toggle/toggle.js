@@ -416,15 +416,18 @@ export var ServiceIndicator = GObject.registerClass(
 			this._sharingSettingsCancellable?.cancel()
 			const cancellable = this._newCancellable()
 			this._sharingSettingsCancellable = cancellable
-			let url = 'http://127.0.0.1:' + this._settings.get_int('port')
+			let port = this._settings.get_int('port')
+			let refusal = null
 			try {
 				if (!this._credentials)
-					await this._loadCredentials(cancellable)
+					await this._loadCredentials(cancellable).catch(() => {})
 				this._assertCurrent(generation, cancellable)
 				// Open the same listener the API and password check verified,
 				// not a live port edit that has not restarted the daemon yet.
-				url = this._credentials.url
-				const password = this._credentials.guiPassword
+				port = this._credentials?.port ?? port
+				await this._assertPortOwner(port, cancellable)
+				this._assertCurrent(generation, cancellable)
+				const password = this._credentials?.guiPassword
 				if (password) {
 					const gui = await this._api('GET', 'config/gui', cancellable)
 					this._assertCurrent(generation, cancellable)
@@ -442,9 +445,10 @@ export var ServiceIndicator = GObject.registerClass(
 							_('The password was copied to the clipboard. Username:') + ' ' + gui.user)
 					}
 				}
-			} catch {
+			} catch (error) {
 				// An existing/changed/directory login or unavailable daemon is not
 				// evidence that the independently stored password belongs to it.
+				refusal = error.userMessage ?? null
 			} finally {
 				this._cancellables.delete(cancellable)
 				if (this._sharingSettingsCancellable === cancellable)
@@ -452,8 +456,14 @@ export var ServiceIndicator = GObject.registerClass(
 			}
 			if (this._destroyed || generation !== this._generation || cancellable.is_cancelled())
 				return
+			// Browsers send a site's cookies to every port on the same host, so
+			// opening another account's listener would hand over the login session.
+			if (refusal) {
+				Main.notify(_('Sync Folder Sharing Settings'), refusal)
+				return
+			}
 			try {
-				Gio.app_info_launch_default_for_uri(url, null)
+				Gio.app_info_launch_default_for_uri('http://127.0.0.1:' + port, null)
 			} catch (error) {
 				logError(error, 'Failed to open URL')
 			}
