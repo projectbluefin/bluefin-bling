@@ -1035,16 +1035,36 @@ class WebPageLoginTests(unittest.TestCase):
         self.assertEqual(len(after["notifications"]), 1)
         self.assertFalse(after["secretLeaked"])
 
-    def test_sharing_settings_after_port_edit_does_not_copy_when_cached_port_belongs_to_another_account(self):
+    def test_sharing_settings_after_port_edit_does_not_open_when_cached_port_belongs_to_another_account(self):
         result = run_scenario("portChanged", openSharingSettings=True, listenersAfter=[
             {"uid": 1001, "port": 8384}, {"uid": 1000, "port": 9000}])
         after = result["after"]
-        self.assertEqual(after["launchedUrl"], "http://127.0.0.1:8384")
+        self.assertEqual(after["browserLaunches"], 0)
         self.assertFalse(after["clipboardHasPassword"])
         self.assertEqual(after["clipboardWrites"], 0)
-        self.assertEqual(after["notifications"], [])
+        self.assertEqual(len(after["notifications"]), 1)
+        self.assertIn("Another account", after["notifications"][0]["body"])
         self.assertEqual(after["apiRequests"], result["on"]["apiRequests"])
         self.assertFalse(after["secretLeaked"])
+
+    def test_sharing_settings_never_opens_another_accounts_listener(self):
+        # A browser sends its Syncthing session cookie to any port on 127.0.0.1.
+        for options in [{}, {"legacyEnv": True}, {"envUnreadable": True}]:
+            with self.subTest(options=options):
+                result = run_scenario("sharingSettings", listeners=[{"uid": 1001, "port": 8384}],
+                                      **options)
+                self.assertEqual(result["browserLaunches"], 0)
+                self.assertEqual(result["clipboardWrites"], 0)
+                self.assertEqual(len(result["notifications"]), 1)
+                self.assertIn("Another account", result["notifications"][0]["body"])
+                self.assertEqual(result["apiRequests"], [])
+                self.assertFalse(result["secretLeaked"])
+
+    def test_sharing_settings_still_opens_the_page_when_nothing_listens(self):
+        result = run_scenario("sharingSettings", listeners=[])
+        self.assertEqual(result["launchedUrl"], "http://127.0.0.1:8384")
+        self.assertEqual(result["clipboardWrites"], 0)
+        self.assertEqual(result["notifications"], [])
 
     def test_sharing_settings_falls_back_to_port_setting_when_credentials_cannot_be_loaded(self):
         result = run_scenario("sharingSettings", envUnreadable=True, port=9000)
