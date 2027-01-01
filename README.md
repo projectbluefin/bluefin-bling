@@ -167,6 +167,9 @@ launcher Bluefin is adopting. They are not GNOME Shell extensions and are not
 loaded by `gnome-extensions`; they are built with the `@vicinae/api` SDK and run
 inside Compass's extension worker.
 
+**They are not part of our releases or images.** They are kept here as source
+code only, so to use one you have to build it from source.
+
 - **`container-terminal`** — search Podman, Docker, and Distrobox containers and
   open the selected one in Ghostty or a terminal chosen in the extension
   preferences.
