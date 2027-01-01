@@ -1,7 +1,7 @@
 ---
 name: compass-extension-dev
 version: "1.0"
-last_updated: "2026-11-22"
+last_updated: "2027-01-01"
 id: compass-extension-dev
 one_line_purpose: Build and validate Compass launcher extensions in compass-extensions/.
 entry_point: docs/skills/compass-extension-dev.md
@@ -37,6 +37,13 @@ These are **launcher extensions**, not GNOME Shell extensions. They are not
 loaded by GNOME Shell, do not have `metadata.json`, and are deliberately kept
 outside `extensions/` so the GNOME validation suite does not mistake them for
 Shell extensions.
+
+## Delivery: source only
+
+These extensions are not part of the releases or images; users build them from
+source. Do not add them to `release.yml` or `scripts/pack_extensions.py`
+([decision](https://github.com/projectbluefin/bluefin-bling/issues/364)).
+Revisit packaging if a Project Bluefin image includes Compass.
 
 ## Pick the smallest tier
 

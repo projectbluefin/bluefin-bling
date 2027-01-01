@@ -8,6 +8,10 @@ the [`@vicinae/api`](https://www.npmjs.com/package/@vicinae/api) SDK, so the sam
 source runs on Compass, Vicinae, and Raycast-compatible launchers. Each folder is
 one self-contained extension with its own `package.json` manifest.
 
+**These extensions are not part of our releases or images.** They are kept here
+as source code only, so to use one you have to build it from source: see
+[Develop](#develop).
+
 ## Extensions
 
 | Folder | Command | What it does |
