@@ -34,7 +34,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix: ${{ fromJson(needs.resolve-channels.outputs.matrix) }}
-    uses: projectbluefin/testsuite/.github/workflows/e2e.yml@ddb4404b5574abcb53756215e5af865047b79027 # v1
+    uses: projectbluefin/testsuite/.github/workflows/e2e.yml@01fbc949f299cffa372c263247287a63cd65a481 # v1
     with:
       image: ${{ matrix.image_digest }}
       suites: vanilla-gnome
